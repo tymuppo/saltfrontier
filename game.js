@@ -1,3 +1,7 @@
+// сенсорный экран с «пальцевым» указателем; ноутбук с тачскрином и мышью остаётся в режиме ПК
+const isTouch='ontouchstart' in window||navigator.maxTouchPoints>0,TOUCH=isTouch&&matchMedia('(pointer: coarse)').matches,joy={x:0,y:0};
+// замените на адрес своего сервера, например wss://имя-сервиса.onrender.com
+const DEFAULT_SERVER='wss://your-app.onrender.com';
 
 const $=id=>document.getElementById(id),R=Math.random,S=3;
 const MAPS=[
@@ -284,8 +288,8 @@ if(timer<0){if(phase=='freeze'){phase='live';timer=115;closeShop()}else if(phase
 actors.forEach(p=>{if(!p.alive){if(selectedMode==='dm'&&T>=(p.respawnAt||0)){const sp=spawns[p.team][(R()*spawns[p.team].length)|0];resetActorForSpawn(p,sp[0],sp[1],p.team?Math.PI:0);p.respawnAt=0;Object.values(p.guns).forEach(g=>{g.mag=W[g.id][4];g.res=g.mag*3})}else return}p.cd-=dt;p.blind-=dt;p.tagged=Math.max(0,(p.tagged||0)-dt);p.headKick=Math.max(0,(p.headKick||0)-dt);if(p.reload>0){p.reload-=dt;if(p.reload<=0){p.reload=0;const g=p.guns[p.slot],n=Math.min(W[g.id][4]-g.mag,g.res);g.mag+=n;g.res-=n}}
 if(p.cd<-.15)p.spray=0;if(p.bot&&phase=='live')bot(p,dt)});
 if(me.alive){me.duck=keys.KeyC||keys.ControlLeft;me.walk=keys.ShiftLeft;
-let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0);if(phase=='freeze')f=r=0;
-const base=(me.slot<4?W[me.guns[me.slot].id][7]:6)*(me.duck?.45:me.walk?.55:1),s=Math.sin(me.yaw),c=Math.cos(me.yaw),len=Math.hypot(f,r)||1,tx=(-s*f+c*r)/len*base,tz=(-c*f-s*r)/len*base;me.vx=me.vx||0;me.vz=me.vz||0;const accel=(f||r)?(f*me.vx+r*me.vz<-.1?34:18):12;me.vx=THREE.MathUtils.damp(me.vx,tx,accel,dt);me.vz=THREE.MathUtils.damp(me.vz,tz,accel,dt);me.moving=Math.hypot(me.vx,me.vz)>.35;const wasY=me.y,wasVy=me.vy;move(me,me.vx*dt,me.vz*dt,dt);if(wasY>.15&&me.y===0&&wasVy<-.5)landKick=Math.min(.12,Math.abs(wasVy)*.012);if(keys.Space&&me.vy==0&&phase!='freeze')me.vy=6.4;
+let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)+joy.y,r=(keys.KeyD?1:0)-(keys.KeyA?1:0)+joy.x;if(phase=='freeze')f=r=0;
+const base=(me.slot<4?W[me.guns[me.slot].id][7]:6)*(me.duck?.45:me.walk?.55:1),s=Math.sin(me.yaw),c=Math.cos(me.yaw),len=Math.max(1,Math.hypot(f,r)),tx=(-s*f+c*r)/len*base,tz=(-c*f-s*r)/len*base;me.vx=me.vx||0;me.vz=me.vz||0;const accel=(f||r)?(f*me.vx+r*me.vz<-.1?34:18):12;me.vx=THREE.MathUtils.damp(me.vx,tx,accel,dt);me.vz=THREE.MathUtils.damp(me.vz,tz,accel,dt);me.moving=Math.hypot(me.vx,me.vz)>.35;const wasY=me.y,wasVy=me.vy;move(me,me.vx*dt,me.vz*dt,dt);if(wasY>.15&&me.y===0&&wasVy<-.5)landKick=Math.min(.12,Math.abs(wasVy)*.012);if(keys.Space&&me.vy==0&&phase!='freeze')me.vy=6.4;
 if(me.moving){bob+=dt*10;stepT-=dt;if(stepT<0&&!me.walk&&!me.duck){stepT=.35;const mark=MAP[me.z/S|0][me.x/S|0];const foot=mapId===1?[52,.09,.18,1]:mapId===2?[158,.075,.14,1]:('AB'.includes(mark)?[238,.065,.12,1]:[118,.075,.12,1]);snd(foot[0]+R()*18,foot[1],foot[2],foot[3],me);actors.forEach(q=>{if(q.bot&&q.team!=me.team&&!bomb&&Math.hypot(q.x-me.x,q.z-me.z)<12){q.heard=[me.x,me.z];q.path=[]}})}}
 if(down&&me.slot<3&&me.guns[me.slot]&&W[me.guns[me.slot].id][8]&&phase!='freeze')fire(me);
 if(phase=='live'&&keys.KeyE){if(!work(me,dt))me.work=0}else me.work=0}
@@ -570,7 +574,7 @@ function _boxInstanced(material,items){if(!items.length)return;const geo=new THR
 function _freeCell(c,r){return MAP[r]?.[c]==='.'}
 function _dressMap(i){_detailRoot.traverse(o=>{if(o.geometry)o.geometry.dispose()});_detailRoot.clear();world.add(_detailRoot);const crates=[],sandbags=[],poles=[],portContainers=[];const _bagMat=_surfaceCache.get('saltfront_bag')||mat({color:0x9d8967,roughness:1});
  // Sand refinery: salt berms, corrugated sheds, conveyor trestles and A/B floodlights.
- if(i===0){for(const [x,z,rad,h] of [[8,52,4.8,2.8],[76,58,6.5,4.2],[43,77,5.5,3.3],[53,8,4,2.5]]){const mound=new THREE.Mesh(new THREE.ConeGeometry(rad,h,12,3),_saltMat);mound.position.set(x,h*.42,z);mound.scale.y=.78;mound.castShadow=true;_detailRoot.add(mound);boxes.push({a:[x-rad*.65,0,z-rad*.65],b:[x+rad*.65,h*.65,z+rad*.65],salt:true})}
+ if(i===0){for(const [x,z,rad,h] of [[8,52,4.8,2.8],[76,58,6.5,4.2],[53,8,4,2.5]]){const mound=new THREE.Mesh(new THREE.ConeGeometry(rad,h,12,3),_saltMat);mound.position.set(x,h*.42,z);mound.scale.y=.78;mound.castShadow=true;_detailRoot.add(mound);boxes.push({a:[x-rad*.65,0,z-rad*.65],b:[x+rad*.65,h*.65,z+rad*.65],salt:true})}
   for(const [x,z] of [[18,18],[67,18]]){const shed=mat({color:0xe1e5e5,metalness:.42,roughness:.55});mesh(9,5,7,shed,x,2.5,z,_detailRoot);for(let k=-3;k<=3;k+=2)mesh(.12,5.2,7,trimM,x+k,2.6,z,_detailRoot);mesh(9,.22,7,trimM,x,5.1,z,_detailRoot);for(const y of[1.1,2.4,3.7])mesh(8.8,.08,.08,trimM,x,y,z-3.55,_detailRoot)}
   for(const z of[31,56]){for(let x=10;x<78;x+=5){cyl(.12,4,trimM,x,2,z,_detailRoot);cyl(.12,4,trimM,x,2,z+1.2,_detailRoot);mesh(5,.12,.12,rustM,x+2.5,4,z+.6,_detailRoot)}}
  }
@@ -677,7 +681,7 @@ const save0=saveProfile;saveProfile=function(){save0();if(user){clearTimeout(syn
 function paintAccount(){const h=badge(profile.elo)+(user?` <b></b> <button data-act="logout">Выйти</button>`:' <button data-act="auth">ВОЙТИ / РЕГИСТРАЦИЯ</button>');for(const id of['accBar','accProfile']){$(id).innerHTML=h;const b=$(id).querySelector('b');if(b)b.textContent=user}}
 function applyProfile(p){profile={credits:2500,inventory:[],matches:0,wins:0,kills:0,mvp:0,elo:1000,...p};equippedByWeapon=profile.equippedByWeapon||{};save0();refreshCredits();renderCases();renderInventory();paintAccount()}
 function logout(){if(!user)return;user=null;let g=null;try{g=JSON.parse(localStorage.getItem('saltGuest'))}catch(e){}applyProfile(g||{})}
-function connect(then){const url=$('wsUrl').value.trim()||'wss://https://onrender.com';try{localStorage.setItem('saltServer',url)}catch(e){}
+function connect(then){const url=($('wsUrl').value.trim()||DEFAULT_SERVER).replace(/^(wss?:\/\/)?https:\/\//,'wss://');try{localStorage.setItem('saltServer',url)}catch(e){}
 if(net.ws&&net.ws.url.replace(/\/$/,'')===url.replace(/\/$/,'')){if(net.ws.readyState===1)return then?.();if(net.ws.readyState===0){net.ws.addEventListener('open',()=>then?.(),{once:true});return}}
 if(net.ws){net.ws.onclose=null;net.ws.close();logout()}
 let ws;try{ws=net.ws=new WebSocket(url)}catch(e){return fail('Неверный адрес сервера')}
@@ -750,5 +754,41 @@ $('toMenu').onclick=exitToMenu;$('tradeOpen').onclick=()=>{picked=[];tradeList()
 $('netSwitch').onclick=e=>{const v=e.target.dataset.net;if(v===undefined)return;const onl=v==='1';$('playPage').classList.toggle('net-on',onl);for(const b of $('netSwitch').children)b.classList.toggle('secondary',b!==e.target);if(onl)connect()};
 let qTimer=0;$('netPanel').onclick=e=>{const mode=e.target.dataset.queue;if(!mode)return;fail('');connect(()=>{send({type:'find_match',mode,name:user||'Гость',skin:0});net.q=Date.now();$('queueFound').textContent='Найдено: …';$('queueTime').textContent='00:00';$('queueModal').classList.add('open');clearInterval(qTimer);qTimer=setInterval(()=>{const s=(Date.now()-net.q)/1000|0;$('queueTime').textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},500)})};
 $('queueCancel').onclick=()=>{send({type:'cancel_queue'});$('queueModal').classList.remove('open');clearInterval(qTimer)};
-try{$('wsUrl').value=localStorage.getItem('saltServer')||'wss://salt-server-f94b.onrender.com'}catch(e){}
+try{const v=localStorage.getItem('saltServer');$('wsUrl').value=v&&!v.includes('//https')?v:DEFAULT_SERVER}catch(e){$('wsUrl').value=DEFAULT_SERVER}
 paintAccount();
+
+// ===== Сенсорное управление =====
+if(TOUCH){
+document.body.classList.add('touch');
+// Pointer Lock на телефонах нет: считаем курсор «захваченным», чтобы работали прежние обработчики
+Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>cv});
+cv.requestPointerLock=()=>{paused=pauseOpen};document.exitPointerLock=()=>{};
+const full=()=>{try{document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch(e){}};
+addEventListener('click',e=>{if(e.target.closest('#launchMatch,[data-queue]'))full()},true);
+document.body.insertAdjacentHTML('beforeend',`<div id="mobileHud"><div id="lookZone"></div><div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
+<button class="tb" id="tFire">ОГОНЬ</button><button class="tb" id="tJump" data-hold="Space">Прыжок</button><button class="tb" id="tDuck">Присед</button><button class="tb" id="tReload" data-hold="KeyR">R</button><button class="tb" id="tAlt">Зум / Нож</button><button class="tb" id="tUse" data-hold="KeyE">E</button><button class="tb" id="tSlot">1–4</button><button class="tb" id="tBuy" data-hold="KeyB">B</button><button class="tb" id="tTab" data-hold="Tab">Счёт</button><button class="tb" id="tMenu">ESC</button><div id="rotate">Поверните устройство горизонтально</div></div>`);
+const hud=$('mobileHud'),key=(type,code)=>dispatchEvent(new KeyboardEvent(type,{code,key:code.startsWith('Digit')?code[5]:code.startsWith('Key')?code[3].toLowerCase():code,bubbles:true})),mouse=(el,type,button)=>el.dispatchEvent(new MouseEvent(type,{button,bubbles:true}));
+const releases=[];let shown=false;
+function turn(dx,dy){if(!me.alive||pauseOpen||buying)return;const s=.0052/(1+zoom*1.5);me.yaw-=dx*s;me.pitch=Math.max(-1.5,Math.min(1.5,me.pitch-dy*s))}
+// один палец на элемент; разные элементы работают одновременно
+function touch(el,start,move,end){let id=null,x=0,y=0;const stop=()=>{if(id===null)return;id=null;el.classList.remove('down');end?.()};releases.push(stop);
+el.addEventListener('touchstart',e=>{e.preventDefault();if(id!==null)return;const t=e.changedTouches[0];id=t.identifier;x=t.clientX;y=t.clientY;el.classList.add('down');start?.(t)},{passive:false});
+el.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===id){move?.(t,t.clientX-x,t.clientY-y);x=t.clientX;y=t.clientY}},{passive:false});
+for(const n of['touchend','touchcancel'])el.addEventListener(n,e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===id)stop()},{passive:false})}
+const knob=$('joyKnob'),base=$('joyBase');let cx=0,cy=0;
+const stick=t=>{let dx=(t.clientX-cx)/50,dy=(t.clientY-cy)/50;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}const dead=Math.hypot(dx,dy)<.15;joy.x=dead?0:dx;joy.y=dead?0:-dy;knob.style.transform=`translate(${dx*40}px,${dy*40}px)`};
+touch($('joyZone'),t=>{const r=base.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;stick(t)},stick,()=>{joy.x=joy.y=0;knob.style.transform=''});
+touch($('lookZone'),null,(t,dx,dy)=>turn(dx,dy));
+touch($('tFire'),()=>mouse(cv,'mousedown',0),(t,dx,dy)=>turn(dx,dy),()=>{mouse(window,'mouseup',0);down=false});
+touch($('tAlt'),()=>mouse(cv,'mousedown',2),(t,dx,dy)=>turn(dx,dy));
+for(const b of hud.querySelectorAll('[data-hold]'))touch(b,()=>key('keydown',b.dataset.hold),null,()=>key('keyup',b.dataset.hold));
+let crouch=false;touch($('tDuck'),()=>{crouch=!crouch;key(crouch?'keydown':'keyup','KeyC');$('tDuck').classList.toggle('on',crouch)});
+touch($('tSlot'),()=>{const list=[1,2,3,4].filter(n=>n===4?me.nades.length:me.guns?.[n]);if(me.alive&&list.length)select(list[(list.indexOf(me.slot)+1)%list.length])});
+touch($('tMenu'),null,null,()=>togglePause());
+const shop1=shop;shop=function(){shop1();const b=document.createElement('button');b.textContent='✕ Закрыть магазин';b.onclick=()=>closeShop();$('buy').prepend(b)};
+function sync(){const show=phase!=='menu'&&!pauseOpen&&!buying&&$('lobby').style.display==='none';if(crouch&&(!me.alive||!show)){crouch=false;delete keys.KeyC;$('tDuck').classList.remove('on')}
+if(show===shown)return;shown=show;hud.style.display=show?'block':'none';if(!show){for(const r of releases)r();down=false;joy.x=joy.y=0}else if(crouch)keys.KeyC=true}
+const drawT=draw;draw=function(){drawT();sync()};setInterval(sync,200);
+addEventListener('contextmenu',e=>e.preventDefault());
+let saved=null;try{saved=localStorage.getItem('saltQuality')}catch(e){}if(!saved){quality='low';$('quality').value='low';applyQuality()}
+}

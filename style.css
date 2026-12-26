@@ -50,3 +50,28 @@ button:hover:not(:disabled){border-color:var(--amber);box-shadow:0 0 16px #ff9d0
 #netSwitch{margin-bottom:16px}.rank{font-size:12px;font-weight:bold;white-space:nowrap}#accBar{display:flex;gap:8px;align-items:center}.l-top #accBar button{padding:8px;border:1px solid #527080}
 #tradeGrid .l-item{min-height:80px;color:#eef;font-size:12px}#tradeGrid .picked{background:#4a3410;border-width:3px}
 .spin{grid-column:1/-1;font-size:70px;text-align:center;color:#ff9d00;animation:spin .5s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+
+#mobileHud{display:none;position:fixed;inset:0;z-index:15;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#lookZone{position:absolute;right:0;top:0;bottom:0;width:60%}#joyZone{position:absolute;left:0;bottom:0;width:40%;height:65%}
+#joyBase{position:absolute;left:max(28px,env(safe-area-inset-left));bottom:28px;width:112px;height:112px;border-radius:50%;border:2px solid #fff6;background:#0006}
+#joyKnob{position:absolute;left:32px;top:32px;width:48px;height:48px;border-radius:50%;background:#fffa}
+#mobileHud .tb{position:absolute;width:54px;height:54px;padding:0;border-radius:50%;text-align:center;font:bold 11px Arial;background:#08161a99;color:#fff;border:2px solid #fff5;touch-action:none;backdrop-filter:none}
+#mobileHud .tb.down,#mobileHud .tb.on{background:#ff9d00cc;color:#111}
+#mobileHud #tFire{width:84px;height:84px;right:max(20px,env(safe-area-inset-right));bottom:64px;font-size:14px;border-color:#ff9d00}
+#tJump{right:118px;bottom:34px}#tDuck{right:180px;bottom:10px}#tReload{right:118px;bottom:100px}#tAlt{right:30px;bottom:160px}#tUse{right:96px;bottom:168px}
+#mobileHud #tSlot{right:180px;bottom:76px}#tMenu{right:8px;top:8px}#tBuy{right:70px;top:8px}#tTab{right:132px;top:8px}
+#rotate{display:none;position:absolute;left:10%;right:10%;top:42%;text-align:center;background:#000c;padding:14px;pointer-events:none}
+@media(orientation:portrait){#rotate{display:block}}
+body.touch{overscroll-behavior:none}body.touch #hint,body.touch #lobbyPreviewHint{display:none}
+body.touch #radar{width:104px;height:104px}body.touch #top{font-size:12px;padding:3px 8px}body.touch #feed{top:68px;font-size:10px}
+body.touch #hp{left:50%;transform:translateX(-105%);bottom:4px;font-size:13px;padding:4px 8px}body.touch #gun{left:50%;right:auto;transform:translateX(5%);bottom:4px;font-size:10px;padding:4px 8px}
+@media(max-width:900px),(max-height:500px) and (pointer:coarse){
+#lobby{overflow-x:hidden}#lobby *,.modal *,#caseModal *{box-sizing:border-box;min-width:0}
+.l-top{height:auto;flex-wrap:wrap;gap:8px;padding:8px 12px}.l-brand{font-size:15px;margin-right:auto}#accBar{order:2;flex-wrap:wrap;max-width:100%}
+.l-tabs{order:3;flex:0 0 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:2px}.l-top .l-tabs button{padding:10px 2px;font-size:10px;letter-spacing:0;text-align:center}
+.l-main{padding:14px 12px}.l-title{font-size:26px}h1{font-size:30px}.l-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:14px}
+.l-inventory{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}.l-row>*{max-width:100%}.l-pill{white-space:normal}
+#netSwitch>button{flex:1 1 140px;font-size:12px}#wsUrl,.modal input{width:100%;font-size:16px}
+#caseModal,.modal{padding:8px}.case-panel{width:100%;max-height:94vh;overflow:auto;padding:14px}.case-panel.small{width:min(420px,100%)}
+#pausePanel .panel{max-height:94vh;padding:14px}#buy{width:94vw;max-height:88vh;padding:10px}#buy .row button{width:calc(33% - 8px)}
+}
