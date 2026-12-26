@@ -750,5 +750,5 @@ $('toMenu').onclick=exitToMenu;$('tradeOpen').onclick=()=>{picked=[];tradeList()
 $('netSwitch').onclick=e=>{const v=e.target.dataset.net;if(v===undefined)return;const onl=v==='1';$('playPage').classList.toggle('net-on',onl);for(const b of $('netSwitch').children)b.classList.toggle('secondary',b!==e.target);if(onl)connect()};
 let qTimer=0;$('netPanel').onclick=e=>{const mode=e.target.dataset.queue;if(!mode)return;fail('');connect(()=>{send({type:'find_match',mode,name:user||'Гость',skin:0});net.q=Date.now();$('queueFound').textContent='Найдено: …';$('queueTime').textContent='00:00';$('queueModal').classList.add('open');clearInterval(qTimer);qTimer=setInterval(()=>{const s=(Date.now()-net.q)/1000|0;$('queueTime').textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')},500)})};
 $('queueCancel').onclick=()=>{send({type:'cancel_queue'});$('queueModal').classList.remove('open');clearInterval(qTimer)};
-try{$('wsUrl').value=localStorage.getItem('saltServer')||'wss://https://onrender.com'}catch(e){}
+try{$('wsUrl').value=localStorage.getItem('saltServer')||'wss://salt-server-f94b.onrender.com'}catch(e){}
 paintAccount();
