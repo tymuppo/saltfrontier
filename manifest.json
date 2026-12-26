@@ -1,6 +1,8 @@
 {
+  "id": "/",
   "name": "Соляной рубеж",
   "short_name": "Salt Frontier",
+  "description": "Тактический 3D-шутер от первого лица с кейсами, званиями и онлайн-матчмейкингом",
   "start_url": "/",
   "display": "fullscreen",
   "orientation": "landscape",
@@ -8,10 +10,10 @@
   "theme_color": "#f59e0b",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 512 512'><rect width='512' height='512' rx='96' fill='%230d131a'/><circle cx='256' cy='256' r='140' fill='none' stroke='%23f59e0b' stroke-width='28'/><path d='M256 76v80M256 356v80M76 256h80M356 256h80' stroke='%23f59e0b' stroke-width='28' stroke-linecap='round'/><circle cx='256' cy='256' r='22' fill='%23ffffff'/></svg>",
+      "src": "/icon.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
