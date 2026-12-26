@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.vercel.saltfrontier.twa",
+    "sha256_cert_fingerprints": ["41:30:18:2D:FD:E2:FE:7F:55:C7:B5:49:E3:60:21:81:3B:3D:02:48:65:09:FD:19:6B:39:F3:19:6E:E0:2A:5B"]
+  }
+}]
