@@ -899,7 +899,7 @@ function dropGun(p,slot,keep){const g=p.guns?.[slot];if(!g)return false;const m=
 const L=slot===1?.9:.4;mesh(L,.14,.09,dark,0,0,0,m);mesh(L*.5,.05,.05,dark,L*.7,.03,0,m);mesh(.1,.24,.08,accent,0,-.16,0,m);if(slot===1)mesh(.3,.15,.08,accent,-L*.6,-.03,0,m);
 const a=R()*6.28,x=p.x+Math.cos(a)*.6,z=p.z+Math.sin(a)*.6,free=wallDist([p.x,p.y+.5,p.z],[Math.cos(a),0,Math.sin(a)])>.7,d={mesh:m,id:g.id,mag:g.mag,res:g.res,slot,x:free?x:p.x,y:p.y,z:free?z:p.z,at:T};
 m.position.set(d.x,d.y+.45,d.z);scene.add(m);droppedGuns.push(d);if(droppedGuns.length>16)scene.remove(droppedGuns.shift().mesh);
-if(!keep){delete p.guns[slot];if(p.slot===slot){const next=p.guns[2]?2:3;if(p===me)select(next);else p.slot=next}}return true}
+if(!keep){if(!p.guns[3])give(p,0);const next=slot!==2&&p.guns[2]?2:slot!==1&&p.guns[1]?1:3;if(p.slot===slot){if(p===me)select(next);else p.slot=next}delete p.guns[slot];if(p===me)viewModel()}return true}
 const nearGun=()=>droppedGuns.find(d=>Math.hypot(d.x-me.x,d.z-me.z)<2&&Math.abs(d.y-me.y)<1.5&&T-d.at>.4);
 function useG(){if(!me.alive||phase==='menu'||phase==='over'||buying||pauseOpen)return;const d=nearGun();
 if(d){if(me.guns[d.slot])dropGun(me,d.slot);droppedGuns.splice(droppedGuns.indexOf(d),1);scene.remove(d.mesh);me.guns[d.slot]={id:d.id,mag:d.mag,res:d.res};select(d.slot);snd(700,.1,.25)}
