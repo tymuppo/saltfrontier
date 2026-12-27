@@ -267,7 +267,7 @@ function renderCases(){const host=$('caseGrid');host.innerHTML='';CASES.forEach(
 function renderInventory(){const host=$('inventoryGrid');host.innerHTML='';const list=[...profile.inventory].sort((a,b)=>inventoryNewest?b.created-a.created:a.created-b.created);$('inventoryCount').textContent=`${list.length} ПРЕДМЕТОВ`;if(!list.length){host.innerHTML='<div class="l-empty">Инвентарь пока пуст. Открой первый кейс, чтобы получить свой первый скин.</div>';return}list.forEach(item=>{const el=document.createElement('article');el.className=`l-item rarity-${item.rarity}`;const equipped=equippedByWeapon[item.weaponId]===item.skin;el.innerHTML=`<div class="weapon-art">${item.weaponId===0?'✦':'⌁'}　${item.weapon}</div><span class="rarity-label" style="color:${item.rarityColor}">${item.rarityName}</span><h4>${item.name}</h4><small>${item.wear}${item.statTrak?' · StatTrak™ '+item.statTrak:''}</small><small>Оружие: ${item.weapon}</small><div class="l-row" style="margin-top:auto"><button class="l-btn ${equipped?'secondary':''}" ${equipped?'disabled':''}>${equipped?'ЭКИПИРОВАНО':'ЭКИПИРОВАТЬ'}</button><button class="l-btn secondary">ПРОДАТЬ · ${item.sell} CR</button></div>`;const [equipBtn,sellBtn]=el.querySelectorAll('button');equipBtn.onclick=()=>{equippedByWeapon[item.weaponId]=item.skin;skin=item.skin;saveProfile();renderInventory();viewModel();previewWeaponSkin();uiTone(900,.09)};sellBtn.onclick=()=>{profile.credits+=item.sell;profile.inventory=profile.inventory.filter(x=>x.id!==item.id);saveProfile();refreshCredits();renderInventory();renderCases();uiTone(360,.12)};host.append(el)})}
 $('sortInventory').onclick=()=>{inventoryNewest=!inventoryNewest;$('sortInventory').textContent=inventoryNewest?'СНАЧАЛА НОВЫЕ':'СНАЧАЛА СТАРЫЕ';renderInventory()};
 function renderCaseTrack(winner){const track=$('caseTrack');track.innerHTML='';const entries=[];for(let i=0;i<24;i++){const r=i===18?{id:winner.rarity,name:winner.rarityName,color:winner.rarityColor}:rarityForRoll(),skin=i===18?winner:chooseSkin(activeCase.id,r);entries.push({r,skin})}entries.forEach((x,i)=>{const cell=document.createElement('div');cell.className='case-cell';cell.style.borderColor=x.r.color;cell.innerHTML=`<span style="color:${x.r.color};font-size:9px">${x.r.name}</span><strong>${x.skin[0]||x.skin.name}</strong><small>${i===18?'':`#${String(i+1).padStart(2,'0')}`}</small>`;track.append(cell)});track.style.transition='none';track.style.transform='translateX(0px)';return track}
-function openCase(id){const c=CASES.find(x=>x.id===id);if(!c||caseBusy||profile.credits<c.price)return;ensureAudio();profile.credits-=c.price;saveProfile();refreshCredits();activeCase=c;caseWinner=createDrop(id);$('caseModalTitle').textContent=c.name.toUpperCase();$('caseResult').textContent='';$('caseStatus').textContent='Контейнер запущен. Определяется содержимое…';$('caseOpenButton').disabled=true;$('caseOpenButton').textContent='ОТКРЫВАЕТСЯ…';$('caseModal').classList.add('open');caseBusy=true;const track=renderCaseTrack(caseWinner);requestAnimationFrame(()=>requestAnimationFrame(()=>{const cell=track.querySelectorAll('.case-cell')[18],wrap=$('caseTrack').parentElement,center=wrap.clientWidth/2,offset=cell.offsetLeft+cell.offsetWidth/2-center;track.style.transition='transform 6.2s cubic-bezier(.08,.72,.12,1)';track.style.transform=`translateX(${-offset}px)`;let clicks=0;const clickTimer=setInterval(()=>{if(!caseBusy){clearInterval(clickTimer);return}uiTone(420+(clicks%4)*90,.025,.035);clicks++},115);setTimeout(()=>{clearInterval(clickTimer);profile.inventory.unshift(caseWinner);profile.kills=profile.kills||0;saveProfile();refreshCredits();$('caseStatus').textContent='ПРЕДМЕТ ПОЛУЧЕН';$('caseResult').innerHTML=`<span style="color:${caseWinner.rarityColor}">${caseWinner.rarityName}</span> · ${caseWinner.name}`;$('caseOpenButton').disabled=false;$('caseOpenButton').textContent='ЕЩЁ ОДИН КЕЙС';caseBusy=false;renderCases();renderInventory();uiTone(1050,.2,.12)},6350)}))}
+function openCase(id){const c=CASES.find(x=>x.id===id);if(!c||caseBusy||profile.credits<c.price)return;ensureAudio();profile.credits-=c.price;saveProfile();refreshCredits();activeCase=c;caseWinner=createDrop(id);rollCharm();$('caseModalTitle').textContent=c.name.toUpperCase();$('caseResult').textContent='';$('caseStatus').textContent='Контейнер запущен. Определяется содержимое…';$('caseOpenButton').disabled=true;$('caseOpenButton').textContent='ОТКРЫВАЕТСЯ…';$('caseModal').classList.add('open');caseBusy=true;const track=renderCaseTrack(caseWinner);requestAnimationFrame(()=>requestAnimationFrame(()=>{const cell=track.querySelectorAll('.case-cell')[18],wrap=$('caseTrack').parentElement,center=wrap.clientWidth/2,offset=cell.offsetLeft+cell.offsetWidth/2-center;track.style.transition='transform 6.2s cubic-bezier(.08,.72,.12,1)';track.style.transform=`translateX(${-offset}px)`;let clicks=0;const clickTimer=setInterval(()=>{if(!caseBusy){clearInterval(clickTimer);return}uiTone(420+(clicks%4)*90,.025,.035);clicks++},115);setTimeout(()=>{clearInterval(clickTimer);profile.inventory.unshift(caseWinner);profile.kills=profile.kills||0;saveProfile();refreshCredits();$('caseStatus').textContent='ПРЕДМЕТ ПОЛУЧЕН';$('caseResult').innerHTML=`<span style="color:${caseWinner.rarityColor}">${caseWinner.rarityName}</span> · ${caseWinner.name}`;$('caseOpenButton').disabled=false;$('caseOpenButton').textContent='ЕЩЁ ОДИН КЕЙС';caseBusy=false;renderCases();renderInventory();uiTone(1050,.2,.12)},6350)}))}
 $('caseOpenButton').onclick=()=>{if(caseBusy)return;if(activeCase){$('caseModal').classList.remove('open');openCase(activeCase.id)}};$('caseCloseButton').onclick=()=>{if(caseBusy)return;$('caseModal').classList.remove('open');renderCases();uiTone(300,.05)};
 // A small stage outside the playable map keeps the lobby operator clear of combat geometry.
 const previewRoot=new THREE.Group();scene.add(previewRoot);const previewActor=makeActor(0);previewRoot.add(previewActor.mesh);previewRoot.position.set(90,0,90);previewActor.mesh.position.set(0,0,0);previewActor.mesh.rotation.y=-.35;previewActor.team=0;
@@ -765,7 +765,7 @@ cv.requestPointerLock=()=>{paused=pauseOpen};document.exitPointerLock=()=>{};
 addEventListener('click',e=>{const t=e.target.closest('#launchMatch,#resume,[data-queue],#queueCancel');if(!t)return;
 if(t.id==='launchMatch'||t.id==='resume')enterMatchScreen();else if(t.id==='queueCancel')leaveMatchScreen();else requestFull()},true);
 document.body.insertAdjacentHTML('beforeend',`<div id="mobileHud"><div id="lookZone"></div><div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
-<button class="tb" id="tFire">ОГОНЬ</button><button class="tb" id="tJump" data-hold="Space">Прыжок</button><button class="tb" id="tDuck">Присед</button><button class="tb" id="tReload" data-hold="KeyR">R</button><button class="tb" id="tAlt">Зум / Нож</button><button class="tb" id="tUse" data-hold="KeyE">E</button><button class="tb" id="tSlot">1–4</button><button class="tb" id="tBuy" data-hold="KeyB">B</button><button class="tb" id="tTab" data-hold="Tab">Счёт</button><button class="tb" id="tMenu">ESC</button><button class="tb" id="tSpray" data-hold="KeyT">T</button><div id="rotate">Поверните устройство горизонтально</div></div>`);
+<button class="tb" id="tFire">ОГОНЬ</button><button class="tb" id="tJump" data-hold="Space">Прыжок</button><button class="tb" id="tDuck">Присед</button><button class="tb" id="tReload" data-hold="KeyR">R</button><button class="tb" id="tAlt">Зум / Нож</button><button class="tb" id="tUse" data-hold="KeyE">E</button><button class="tb" id="tSlot">1–4</button><button class="tb" id="tBuy" data-hold="KeyB">B</button><button class="tb" id="tTab" data-hold="Tab">Счёт</button><button class="tb" id="tMenu">ESC</button><button class="tb" id="tRadio" data-hold="KeyZ">Z</button><button class="tb" id="tDrop" data-hold="KeyG">G</button><button class="tb" id="tSpray" data-hold="KeyT">T</button><div id="rotate">Поверните устройство горизонтально</div></div>`);
 const hud=$('mobileHud'),key=(type,code)=>dispatchEvent(new KeyboardEvent(type,{code,key:code.startsWith('Digit')?code[5]:code.startsWith('Key')?code[3].toLowerCase():code,bubbles:true})),mouse=(el,type,button)=>el.dispatchEvent(new MouseEvent(type,{button,bubbles:true}));
 const releases=[];let shown=false;
 function turn(dx,dy){if(!me.alive||pauseOpen||buying)return;const s=.0052/(1+zoom*1.5);me.yaw-=dx*s;me.pitch=Math.max(-1.5,Math.min(1.5,me.pitch-dy*s))}
@@ -862,3 +862,86 @@ $('sellDupes').onclick=()=>{const seen=new Set(),sell=new Set();for(const it of[
 if(!sell.size){$('inventoryCount').textContent='ДУБЛИКАТОВ НЕТ';return}const sum=[...sell].reduce((a,i)=>a+(i.sell||0),0);if($('sellDupes').dataset.ok!=='1'){$('sellDupes').dataset.ok='1';$('sellDupes').textContent=`ПОДТВЕРДИТЬ: ${sell.size} шт. за ${sum} CR`;setTimeout(()=>{$('sellDupes').dataset.ok='';$('sellDupes').textContent='ПРОДАТЬ ДУБЛИКАТЫ'},4000);return}
 profile.inventory=profile.inventory.filter(i=>!sell.has(i));profile.credits+=sum;$('sellDupes').dataset.ok='';$('sellDupes').textContent='ПРОДАТЬ ДУБЛИКАТЫ';saveProfile();refreshCredits();renderInventory();renderCases();uiTone(500,.2)};
 paintQuests();
+
+// ===== 3.0: комнаты, рация, топ-10, дроп оружия, брелоки, killcam, промокоды =====
+// --- приватные комнаты
+const privSend=d=>connect(()=>send({name:user||'Гость',skin:0,...d}));
+$('mkRoom').onclick=()=>privSend({type:'create_private'});
+$('joinRoom').onclick=()=>{const code=$('roomCode').value.trim();if(!/^\d{4}$/.test(code))return fail('Нужен код из 4 цифр');privSend({type:'join_private',code})};
+$('roomLeave').onclick=()=>{send({type:'cancel_queue'});$('roomBox').hidden=true};
+$('roomStart').onclick=()=>send({type:'start_private'});
+$('roomMap').onchange=$('roomMode').onchange=()=>send({type:'private_settings',mapId:+$('roomMap').value,mode:$('roomMode').value});
+on.private_lobby=m=>{fail('');$('roomBox').hidden=false;$('roomTitle').textContent='Код комнаты: '+m.code;$('roomList').textContent=m.players.join(', ');$('roomMap').value=m.mapId;$('roomMode').value=m.mode;$('roomMap').disabled=$('roomMode').disabled=!m.host;$('roomStart').hidden=!m.host};
+on.private_error=m=>fail(m.message);
+on.queue_cancelled=()=>{$('queueModal').classList.remove('open');$('roomBox').hidden=true};
+const found3=on.match_found;on.match_found=m=>{$('roomBox').hidden=true;found3(m)};
+// --- рация
+const PHRASES=['Иду на А','Иду на Б','Нужна помощь!','Враг замечен!','Хорошая игра!'];
+document.body.insertAdjacentHTML('beforeend','<div id="radioMenu"></div><div id="chat"></div><div id="pickHint"></div><div id="killcam"></div>');
+$('radioMenu').innerHTML=PHRASES.map((t,i)=>`<button data-radio="${i}">${i+1}. ${t}</button>`).join('');
+const radioOpen=v=>$('radioMenu').classList.toggle('open',v);
+function radioShow(name,i){if(!PHRASES[i])return;const line=document.createElement('div');line.textContent=`[Рация] ${name}: ${PHRASES[i]}`;$('chat').append(line);setTimeout(()=>line.remove(),6000);while($('chat').children.length>5)$('chat').firstChild.remove();snd(1100,.07,.2);setTimeout(()=>snd(1500,.07,.2),80);
+try{const u=new SpeechSynthesisUtterance(PHRASES[i]);u.lang='ru-RU';u.rate=1.2;speechSynthesis.speak(u)}catch(e){}}
+let radioAt=0;function radio(i){radioOpen(false);if(Date.now()-radioAt<1500)return;radioAt=Date.now();radioShow(user||'Вы',i);if(net.match)send({type:'radio_msg',i})}
+on.radio_msg=m=>radioShow(byId(m.id)?.name||'Союзник',m.i);
+$('radioMenu').onclick=e=>{if(e.target.dataset.radio!==undefined)radio(+e.target.dataset.radio)};
+addEventListener('keydown',e=>{if(phase==='menu')return;const open=$('radioMenu').classList.contains('open');
+if(e.code==='KeyZ'&&!e.repeat)radioOpen(!open);else if(open&&/^Digit[1-5]$/.test(e.code)){e.preventDefault();e.stopImmediatePropagation();radio(+e.code[5]-1)}else if(e.code==='KeyG'&&!e.repeat)useG()},true);
+// --- брошенное оружие
+const droppedGuns=[];
+function dropGun(p,slot,keep){const g=p.guns?.[slot];if(!g)return false;const m=new THREE.Group(),dark=mat({color:0x2b3238,metalness:.7,roughness:.35}),accent=mat({color:slot===1?0x8a5a2c:0x6d7a82});
+const L=slot===1?.9:.4;mesh(L,.14,.09,dark,0,0,0,m);mesh(L*.5,.05,.05,dark,L*.7,.03,0,m);mesh(.1,.24,.08,accent,0,-.16,0,m);if(slot===1)mesh(.3,.15,.08,accent,-L*.6,-.03,0,m);
+const a=R()*6.28,x=p.x+Math.cos(a)*.6,z=p.z+Math.sin(a)*.6,free=wallDist([p.x,p.y+.5,p.z],[Math.cos(a),0,Math.sin(a)])>.7,d={mesh:m,id:g.id,mag:g.mag,res:g.res,slot,x:free?x:p.x,y:p.y,z:free?z:p.z,at:T};
+m.position.set(d.x,d.y+.45,d.z);scene.add(m);droppedGuns.push(d);if(droppedGuns.length>16)scene.remove(droppedGuns.shift().mesh);
+if(!keep){delete p.guns[slot];if(p.slot===slot){const next=p.guns[2]?2:3;if(p===me)select(next);else p.slot=next}}return true}
+const nearGun=()=>droppedGuns.find(d=>Math.hypot(d.x-me.x,d.z-me.z)<2&&Math.abs(d.y-me.y)<1.5&&T-d.at>.4);
+function useG(){if(!me.alive||phase==='menu'||phase==='over'||buying||pauseOpen)return;const d=nearGun();
+if(d){if(me.guns[d.slot])dropGun(me,d.slot);droppedGuns.splice(droppedGuns.indexOf(d),1);scene.remove(d.mesh);me.guns[d.slot]={id:d.id,mag:d.mag,res:d.res};select(d.slot);snd(700,.1,.25)}
+else if(me.slot===1||me.slot===2){dropGun(me,me.slot);snd(250,.12,.25,1)}}
+const clearDrops=()=>{for(const d of droppedGuns.splice(0))scene.remove(d.mesh)};
+// --- killcam
+let killer=null;
+const dmg3=damage;damage=function(q,dmg,by,how,head){const alive=q.alive;dmg3(q,dmg,by,how,head);if(!alive||q.alive)return;
+if(q===me)killer=by&&by!==me?{actor:by,weapon:how.name,hp:Math.max(0,Math.round((net.match?by.shownHp??100:by.hp)))}:null;
+if(!dropGun(q,1,true))dropGun(q,2,true)};
+const cam3=deathCamera;deathCamera=function(){if(!_death.on)_enterDeath();const d=_death,e=T-d.at,box=$('killcam');
+if(!killer||e>=1.8){box.style.display='none';return cam3()}
+const k=killer.actor,dx=k.x-d.x,dz=k.z-d.z,dy=k.y+1.3-d.y-.9,turn=Math.atan2(Math.sin(Math.atan2(-dx,-dz)-d.yaw),Math.cos(Math.atan2(-dx,-dz)-d.yaw)),s=Math.min(1,e/.8),ease=s*s*(3-2*s);
+_placeCam(d.x,d.y+1.65-.8*Math.min(1,e/1.2),d.z,Math.atan2(dy,Math.hypot(dx,dz))*ease,d.yaw+turn*ease,0,1);$('deathVignette').style.opacity=.45;
+box.style.display='block';box.textContent=`Вас устранил: ${k.name} · Оружие: ${killer.weapon} · Осталось HP: ${killer.hp}`};
+const state3=on.player_state;on.player_state=m=>{const p=byId(m.id);if(p&&Number.isFinite(m.hp))p.shownHp=m.hp;state3(m)};
+setInterval(()=>{if(net.match&&me.alive)send({type:'hp',hp:Math.max(0,me.hp|0)})},500);
+on.hp=m=>{const p=byId(m.id);if(p)p.shownHp=+m.hp||0};
+// --- брелоки
+const CHARMS={shell:['Золотая гильза',0xe8b830],salt:['Кристалл соли',0xdff6ff],skull:['Череп рубежа',0xd9d2bd],amber:['Янтарный куб',0xff9d00]};
+let pivot=null,swing={x:0,z:0,vx:0,vz:0},lastCd=0;
+function rollCharm(){if(R()>=.15)return;const keys_=Object.keys(CHARMS),k=keys_[R()*keys_.length|0];profile.charms=profile.charms||[];const fresh=!profile.charms.includes(k);if(fresh)profile.charms.push(k);else profile.credits+=100;saveProfile();
+setTimeout(()=>{flashUi('mvp',fresh?`🔗 Брелок: <b>${CHARMS[k][0]}</b>`:`Повторный брелок: +100 CR`,3500);paintCharms();refreshCredits()},5200)}
+function paintCharms(){const own=profile.charms||[];$('charmBar').innerHTML='<span class="l-pill">БРЕЛОКИ (15% из кейсов)</span>'+[['','Без брелока'],...own.map(k=>[k,CHARMS[k]?.[0]])].map(([k,n])=>`<button class="l-btn ${(profile.charm||'')===k?'':'secondary'}" data-charm="${k}">${n}</button>`).join('')}
+$('charmBar').onclick=e=>{const k=e.target.dataset.charm;if(k===undefined)return;profile.charm=k;saveProfile();paintCharms()};
+const view3c=viewModel;viewModel=function(){view3c();pivot=null;const root=vm.children[0],c=CHARMS[profile.charm];if(!root||!c||me.slot>2)return;
+pivot=new THREE.Group();pivot.position.set(.17,-.22,-.45);root.add(pivot);const m=mat({color:c[1],metalness:.8,roughness:.25,emissive:c[1],emissiveIntensity:.18}),dark=mat({color:0x111111});
+const add=(geo,mt,x,y,z)=>{const o=new THREE.Mesh(geo,mt);o.position.set(x,y,z);pivot.add(o);return o};
+add(new THREE.CylinderGeometry(.004,.004,.07,6),m,0,-.035,0);const k=profile.charm;
+if(k==='shell'){add(new THREE.CylinderGeometry(.018,.018,.065,12),m,0,-.1,0);add(new THREE.ConeGeometry(.018,.028,12),m,0,-.147,0).rotation.z=Math.PI}
+else if(k==='salt'){add(new THREE.OctahedronGeometry(.035),m,0,-.105,0).scale.y=1.5}
+else if(k==='skull'){add(new THREE.SphereGeometry(.032,14,10),m,0,-.1,0);add(new THREE.BoxGeometry(.034,.022,.034),m,0,-.133,0);for(const z of[-.012,.012])add(new THREE.SphereGeometry(.008,8,8),dark,-.028,-.098,z)}
+else add(new THREE.BoxGeometry(.05,.05,.05),m,0,-.1,0).rotation.set(.5,.6,0)};
+const draw3b=draw;let tPrev=performance.now();draw=function(){draw3b();const now=performance.now(),dt=Math.min(.033,(now-tPrev)/1000);tPrev=now;
+if(pivot){if(me.cd>lastCd+.01){swing.vx+=2.5;swing.vz+=R()-.5}const walk=me.moving?Math.sin(bob)*14:0;swing.vz+=(-45*swing.z-3*swing.vz+walk)*dt;swing.vx+=(-45*swing.x-3*swing.vx)*dt;swing.z+=swing.vz*dt;swing.x+=swing.vx*dt;pivot.rotation.set(swing.x,0,swing.z)}lastCd=me.cd;
+for(const d of droppedGuns){d.mesh.rotation.y+=dt*2;d.mesh.position.y=d.y+.45+Math.sin(T*3+d.x)*.06}
+const d=me.alive&&phase!=='menu'?nearGun():null;$('pickHint').style.display=d?'block':'none';if(d)$('pickHint').textContent=`[G] Подобрать ${W[d.id][0]}`;
+if(me.alive||phase==='menu')$('killcam').style.display='none';if(phase==='menu'){radioOpen(false);$('pickHint').style.display='none'}};
+const round3=startRound;startRound=function(){clearDrops();killer=null;radioOpen(false);round3();if(phase==='live'||phase==='freeze')for(const p of actors)if(p.alive&&!p.guns[2])give(p,1)};
+const map3=loadMap;loadMap=function(i){clearDrops();map3(i)};
+const exit3=exitToMenu;exitToMenu=function(){exit3();clearDrops();$('chat').textContent=''};
+// --- топ-10
+on.leaderboard=m=>{const host=$('leaders');host.textContent='';m.top.forEach((p,i)=>{const r=document.createElement('div');r.className='lead';for(const t of[i+1,p.name,rankOf(p.elo)[1],p.elo+' ELO',p.kills+' убийств']){const s=document.createElement('span');s.textContent=t;r.append(s)}host.append(r)});if(!m.top.length)host.textContent='Пока нет игроков'};
+const askTop=()=>{$('leaders').textContent='Загрузка…';connect(()=>send({type:'get_leaderboard'}))};
+document.querySelector('[data-page="profilePage"]').addEventListener('click',askTop);$('leadRefresh').onclick=askTop;
+// --- промокоды
+const CODES={SALT2026:[1000,0],FRONTIER:[1500,0],PROAIM:[500,25]};
+$('promoGo').onclick=()=>{const code=$('promo').value.trim().toUpperCase(),c=CODES[code],say_=t=>$('promoMsg').textContent=t;if(!Object.hasOwn(CODES,code))return say_('Такого кода нет');profile.usedCodes=profile.usedCodes||[];if(profile.usedCodes.includes(code))return say_('Код уже использован');
+profile.usedCodes.push(code);profile.credits+=c[0];profile.elo+=c[1];saveProfile();refreshCredits();renderCases();paintAccount();$('promo').value='';say_(`+${c[0]} CR${c[1]?` и +${c[1]} ELO`:''}`)};
+const apply3=applyProfile;applyProfile=function(p){apply3(p);paintCharms()};
+paintCharms();

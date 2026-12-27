@@ -99,3 +99,12 @@ body.touch #playPage.active{display:flex;flex-direction:column;padding-top:30vh}
 #aimHud{display:none;top:12px;transform:translateX(-50%);background:#08161acc;padding:8px 16px;border-bottom:3px solid #ff9d00;white-space:nowrap;font-size:15px}
 #mobileHud #tSpray{right:180px;bottom:142px}
 @media(max-width:900px),(max-height:500px){#streak{font-size:22px;top:60px}#aimHud{font-size:11px;top:56px}}
+
+.private{margin-top:14px;min-height:0}#roomCode,#promo,#roomMap,#roomMode{font:inherit;background:#0b141a;color:#eef;border:1px solid #527080;padding:10px;max-width:100%}#roomCode{width:90px}
+#radioMenu{display:none;position:fixed;left:12px;top:40%;z-index:17;flex-direction:column;gap:4px}#radioMenu.open{display:flex}#radioMenu button{padding:8px 12px;font-size:13px;background:#08161add}
+#chat{position:fixed;left:12px;bottom:90px;z-index:8;pointer-events:none;font-size:13px;text-shadow:0 1px 3px #000;color:#9fe8ff}
+#pickHint,#killcam{display:none;position:fixed;left:50%;transform:translateX(-50%);pointer-events:none;background:#08161add;padding:8px 16px;z-index:9;text-align:center}
+#pickHint{top:62%;border-bottom:3px solid #00d2ff}#killcam{top:70%;border-bottom:3px solid #ff3b30;width:max-content;max-width:90vw}
+.lead{display:grid;grid-template-columns:28px 1fr 1fr auto auto;gap:10px;padding:6px 0;border-bottom:1px solid #ffffff18;font-size:12px}
+#mobileHud #tRadio{right:244px;bottom:10px}#mobileHud #tDrop{right:244px;bottom:76px}
+body.touch #chat{left:8px;bottom:auto;top:120px;font-size:11px}body.touch #radioMenu{top:118px}
