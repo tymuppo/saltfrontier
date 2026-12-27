@@ -75,3 +75,16 @@ body.touch #hp{left:50%;transform:translateX(-105%);bottom:4px;font-size:13px;pa
 #caseModal,.modal{padding:8px}.case-panel{width:100%;max-height:94vh;overflow:auto;padding:14px}.case-panel.small{width:min(420px,100%)}
 #pausePanel .panel{max-height:94vh;padding:14px}#buy{width:94vw;max-height:88vh;padding:10px}#buy .row button{width:calc(33% - 8px)}
 }
+
+@media (max-width:768px) and (orientation:portrait){
+#lobby{overflow-x:hidden;overflow-y:auto;backdrop-filter:none;background:linear-gradient(180deg,#03090ee6 0,#03090e22 14%,#03090e22 40%,#040a10f2 52%)}
+#lobby *{box-sizing:border-box;min-width:0;max-width:100%}
+.l-top{flex-direction:column;align-items:stretch;height:auto;gap:8px;padding:10px 12px}
+.l-brand{text-align:center;margin:0}#accBar{justify-content:center;flex-wrap:wrap}.l-credit{text-align:center;padding:8px}
+.l-tabs{order:4;flex:none;display:grid;grid-template-columns:repeat(4,1fr);width:100%;overflow:visible}
+.l-main{padding:12px 12px 40px}
+body.touch #playPage.active{display:flex;flex-direction:column;padding-top:30vh}
+.l-grid{grid-template-columns:1fr}#lobbyMaps{flex-direction:column!important}#lobbyMaps button{flex:none;width:100%}
+#netSwitch{flex-direction:column;align-items:stretch}#netSwitch>button,#netSwitch~div>.l-btn{flex:none;width:100%}
+.l-title{font-size:24px;overflow-wrap:anywhere}#launchMatch{width:100%}
+}

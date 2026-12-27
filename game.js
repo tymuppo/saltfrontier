@@ -1,7 +1,6 @@
 // сенсорный экран с «пальцевым» указателем; ноутбук с тачскрином и мышью остаётся в режиме ПК
 const isTouch='ontouchstart' in window||navigator.maxTouchPoints>0,TOUCH=isTouch&&matchMedia('(pointer: coarse)').matches,joy={x:0,y:0};
-// замените на адрес своего сервера, например wss://имя-сервиса.onrender.com
-const DEFAULT_SERVER='wss://salt-server-f94b.onrender.com';
+const DEFAULT_SERVER='wss://https://onrender.com';
 
 const $=id=>document.getElementById(id),R=Math.random,S=3;
 const MAPS=[
@@ -681,7 +680,7 @@ const save0=saveProfile;saveProfile=function(){save0();if(user){clearTimeout(syn
 function paintAccount(){const h=badge(profile.elo)+(user?` <b></b> <button data-act="logout">Выйти</button>`:' <button data-act="auth">ВОЙТИ / РЕГИСТРАЦИЯ</button>');for(const id of['accBar','accProfile']){$(id).innerHTML=h;const b=$(id).querySelector('b');if(b)b.textContent=user}}
 function applyProfile(p){profile={credits:2500,inventory:[],matches:0,wins:0,kills:0,mvp:0,elo:1000,...p};equippedByWeapon=profile.equippedByWeapon||{};save0();refreshCredits();renderCases();renderInventory();paintAccount()}
 function logout(){if(!user)return;user=null;let g=null;try{g=JSON.parse(localStorage.getItem('saltGuest'))}catch(e){}applyProfile(g||{})}
-function connect(then){const url=($('wsUrl').value.trim()||DEFAULT_SERVER).replace(/^(wss?:\/\/)?https:\/\//,'wss://');try{localStorage.setItem('saltServer',url)}catch(e){}
+function connect(then){const url=($('wsUrl').value.trim()||DEFAULT_SERVER).replace(/^https:\/\//,'wss://');try{localStorage.setItem('saltServer',url)}catch(e){}
 if(net.ws&&net.ws.url.replace(/\/$/,'')===url.replace(/\/$/,'')){if(net.ws.readyState===1)return then?.();if(net.ws.readyState===0){net.ws.addEventListener('open',()=>then?.(),{once:true});return}}
 if(net.ws){net.ws.onclose=null;net.ws.close();logout()}
 let ws;try{ws=net.ws=new WebSocket(url)}catch(e){return fail('Неверный адрес сервера')}
@@ -701,7 +700,7 @@ auth_success:m=>{user=m.login;applyProfile(m.profile||{});$('authModal').classLi
 auth_error:m=>fail(m.message),
 queue_status:m=>{$('queueFound').textContent=`Найдено: ${m.found} из ${m.needed}`},
 queue_cancelled:()=>$('queueModal').classList.remove('open'),
-match_found:m=>{$('queueModal').classList.remove('open');$('caseModal').classList.remove('open');ensureAudio();AC=AC||new AudioContext();net.match=m;selectedMode='bomb';mapId=m.mapId;loadMap(mapId);side=m.yourTeam;
+match_found:m=>{enterMatchScreen();$('queueModal').classList.remove('open');$('caseModal').classList.remove('open');ensureAudio();AC=AC||new AudioContext();net.match=m;selectedMode='bomb';mapId=m.mapId;loadMap(mapId);side=m.yourTeam;
 const others=m.players.filter(p=>p.id!==m.yourId);
 actors.forEach((p,i)=>{const d=i?others[i-1]:{id:m.yourId,team:side,name:user||'Вы',elo:profile.elo};reset(p);Object.assign(p,{netId:d?d.id:0,bot:false,squad:d&&d.team!==side?1:0,name:d?d.name:'—',elo:d?.elo||1000,money:800,k:0,d:0,as:0})});
 score=[0,0];round=0;profileMatchPaid=false;$('lobby').style.display='none';$('lobbyPreviewHint').style.display='none';netRound();viewModel();paused=false;lock();say('Матч найден. Щёлкните для захвата мыши',6)},
@@ -731,7 +730,7 @@ const drawN=draw;draw=function(){drawN();if(net.match)for(const p of actors)if(!
 if(keys.Tab)$('tab').textContent='Игрок            У / С / П    Звание\n'+actors.filter(p=>!net.match||p.netId).sort((a,b)=>a.squad-b.squad||b.k-a.k).map(p=>`${String(p.name).padEnd(14)} ${p.k} / ${p.d} / ${p.as}    ${p===me?rankOf(profile.elo)[1]:p.bot?'бот':rankOf(p.elo)[1]}`).join('\n')};
 
 // выход в меню и пауза
-function exitToMenu(){if(net.match){send({type:'leave_match'});net.match=null}
+function exitToMenu(){leaveMatchScreen();if(net.match){send({type:'leave_match'});net.match=null}
 phase='menu';paused=true;pauseOpen=false;buying=false;down=false;zoom=0;for(const k in keys)delete keys[k];document.exitPointerLock();
 for(const id of['pausePanel','buy','tab','scope'])$(id).style.display='none';for(const id of['top','hp','gun','msg','feed'])$(id).textContent='';$('deathVignette').style.opacity=0;$('flash').style.opacity=0;_death.on=false;
 if(bomb){scene.remove(bomb.mesh);bomb=null}for(const s of[...smokes,...fires])scene.remove(s.mesh);smokes.length=fires.length=nades.length=0;vm.clear();
@@ -763,8 +762,8 @@ document.body.classList.add('touch');
 // Pointer Lock на телефонах нет: считаем курсор «захваченным», чтобы работали прежние обработчики
 Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>cv});
 cv.requestPointerLock=()=>{paused=pauseOpen};document.exitPointerLock=()=>{};
-const full=()=>{try{document.documentElement.requestFullscreen?.()?.catch(()=>{})}catch(e){}};
-addEventListener('click',e=>{if(e.target.closest('#launchMatch,[data-queue]'))full()},true);
+addEventListener('click',e=>{const t=e.target.closest('#launchMatch,#resume,[data-queue],#queueCancel');if(!t)return;
+if(t.id==='launchMatch'||t.id==='resume')enterMatchScreen();else if(t.id==='queueCancel')leaveMatchScreen();else requestFull()},true);
 document.body.insertAdjacentHTML('beforeend',`<div id="mobileHud"><div id="lookZone"></div><div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
 <button class="tb" id="tFire">ОГОНЬ</button><button class="tb" id="tJump" data-hold="Space">Прыжок</button><button class="tb" id="tDuck">Присед</button><button class="tb" id="tReload" data-hold="KeyR">R</button><button class="tb" id="tAlt">Зум / Нож</button><button class="tb" id="tUse" data-hold="KeyE">E</button><button class="tb" id="tSlot">1–4</button><button class="tb" id="tBuy" data-hold="KeyB">B</button><button class="tb" id="tTab" data-hold="Tab">Счёт</button><button class="tb" id="tMenu">ESC</button><div id="rotate">Поверните устройство горизонтально</div></div>`);
 const hud=$('mobileHud'),key=(type,code)=>dispatchEvent(new KeyboardEvent(type,{code,key:code.startsWith('Digit')?code[5]:code.startsWith('Key')?code[3].toLowerCase():code,bubbles:true})),mouse=(el,type,button)=>el.dispatchEvent(new MouseEvent(type,{button,bubbles:true}));
@@ -792,3 +791,14 @@ const drawT=draw;draw=function(){drawT();sync()};setInterval(sync,200);
 addEventListener('contextmenu',e=>e.preventDefault());
 let saved=null;try{saved=localStorage.getItem('saltQuality')}catch(e){}if(!saved){quality='low';$('quality').value='low';applyQuality()}
 }
+
+// ===== Ориентация экрана: матч горизонтально, лобби свободно (обычно вертикально) =====
+function requestFull(){if(!TOUCH||document.fullscreenElement)return Promise.resolve();try{return Promise.resolve(document.documentElement.requestFullscreen?.()).catch(()=>{})}catch(e){return Promise.resolve()}}
+function lockLandscape(){try{screen.orientation?.lock?.('landscape')?.catch(()=>{})}catch(e){}}
+function enterMatchScreen(){if(!TOUCH)return;cam.clearViewOffset();requestFull().then(lockLandscape)}
+function leaveMatchScreen(){if(!TOUCH)return;try{screen.orientation?.unlock?.()}catch(e){}try{if(document.fullscreenElement)document.exitFullscreen?.()?.catch(()=>{})}catch(e){}}
+// на вертикальном экране поднимаем 3D-стенд в свободную область над карточками
+let standShifted=false;
+function placeStand(){const up=TOUCH&&phase==='menu'&&innerWidth<=768&&innerHeight>innerWidth&&$('playPage').classList.contains('active');
+if(up)cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.17,innerWidth,innerHeight);else if(standShifted)cam.clearViewOffset();standShifted=up}
+addEventListener('resize',placeStand);addEventListener('click',()=>setTimeout(placeStand,0));setInterval(placeStand,250);
