@@ -2,7 +2,6 @@
 const isTouch='ontouchstart' in window||navigator.maxTouchPoints>0,TOUCH=isTouch&&matchMedia('(pointer: coarse)').matches,joy={x:0,y:0};
 const DEFAULT_SERVER = 'wss://salt-server-f94b' + '.onrender.com';
 
-
 const $=id=>document.getElementById(id),R=Math.random,S=3;
 const MAPS=[
 {s:[3,12],n:'Солеварня',sky:0x9fc4cc,wall:0xffffff,ground:0xffffff,g:['#################','#AAA..#DDD#..BBB#','#AcA..#DDD#..BcB#','#AAA...DDD...BBB#','#..C....c....C..#','##.####.#.####.##','#..#....#....#..#','#..#.cC...c..#..#','#.....##.##.....#','#..#..#...#..#..#','#c.#....C....#.c#','#..####.#.####..#','#......c.c......#','##.###.....###.##','#....#.TTT.#....#','#..c...TTT...c..#','#################']},
@@ -97,7 +96,7 @@ let equippedByWeapon={};
 
 
 function startRound(){
-if(round==12){side^=1;actors.forEach(p=>{reset(p);p.money=800})}
+if(round==4&&!net.match){side^=1;actors.forEach(p=>{reset(p);p.money=800})}
 phase=selectedMode==='dm'?'live':'freeze';timer=selectedMode==='dm'?300:8;round++;bomb&&scene.remove(bomb.mesh);bomb=null;prog=0;
 [...smokes,...fires].forEach(s=>scene.remove(s.mesh));smokes.length=fires.length=nades.length=0;
 const n=[0,0],site=R()<.5?'A':'B';
@@ -115,7 +114,7 @@ let msgT=0;function say(s,t){$('msg').textContent=s;msgT=T+t}
 function endRound(team,why){if(phase=='end')return;phase='end';timer=5;const sq=side^team;score[sq]++;
 actors.forEach(p=>p.money=Math.min(16000,p.money+(p.team==team?3250:1900)));if(me.team===team){profile.credits+=250;profile.wins++;}else profile.credits+=75;saveProfile();refreshCredits();
 say((team?'Лазурь':'Янтарь')+' берёт раунд: '+why,5);
-if(score[sq]>12||round>=24){phase='over';if(!profileMatchPaid){profileMatchPaid=true;profile.matches++;const best= Math.max(...actors.map(p=>p.k));const isMvp=me.k>=best&&me.k>0;profile.credits+=isMvp?Math.max(300,me.k*20+me.as*10):100;if(isMvp)profile.mvp++;saveProfile();refreshCredits()}say(score[0]==score[1]?'Ничья 12:12':(score[0]>score[1]?'Победа!':'Поражение')+'  '+score.join(':')+'\nОбновите страницу для нового матча',1e9)}}
+if(score[sq]>4||round>=8){phase='over';if(!profileMatchPaid){profileMatchPaid=true;profile.matches++;const best= Math.max(...actors.map(p=>p.k));const isMvp=me.k>=best&&me.k>0;profile.credits+=isMvp?Math.max(300,me.k*20+me.as*10):100;if(isMvp)profile.mvp++;saveProfile();refreshCredits()}say(score[0]==score[1]?'Ничья 4:4':(score[0]>score[1]?'Победа!':'Поражение')+'  '+score.join(':')+'\nОбновите страницу для нового матча',1e9)}}
 
 function damage(q,dmg,by,how,head){if(!q.alive||phase=='over')return;
 if(q.armor>0&&(!head||q.helmet)){dmg*=.65;q.armor=Math.max(0,q.armor-dmg*.4)}
@@ -708,7 +707,7 @@ score=[0,0];round=0;profileMatchPaid=false;$('lobby').style.display='none';$('lo
 player_state:m=>{const p=byId(m.id);if(!p||![m.x,m.y,m.z,m.yaw].every(Number.isFinite))return;if(p.tx===null){p.x=m.x;p.y=m.y;p.z=m.z}p.tx=m.x;p.ty=m.y;p.tz=m.z;p.tyaw=m.yaw;p.pitch=+m.pitch||0;p.duck=m.duck;p.moving=m.moving;
 if(W[m.weapon]&&p.guns[p.slot]?.id!==m.weapon)give(p,m.weapon)},
 player_shoot:m=>{const p=byId(m.id);if(!p||!Number.isFinite(m.ox))return;snd(m.weapon===6?90:200,.16,.3,1,p);particle(m.ox+m.dx*.8,m.oy+m.dy*.8-.1,m.oz+m.dz*.8,0xffcc55,3,1,.08,.08)},
-took_damage:m=>{me.hp=Math.max(1,me.hp-m.dmg);snd(90,.15,.4,1)},
+took_damage:m=>{showArc(byId(m.fromId));me.hp=Math.max(1,me.hp-m.dmg);snd(90,.15,.4,1)},
 player_killed:m=>{const q=byId(m.victimId),by=byId(m.killerId);if(q)fromServer(()=>{q.armor=0;damage(q,1e5,by,{name:String(m.weapon),reward:300},m.head);q.hp=0})},
 round_start:()=>{if(net.match&&phase!=='over')netRound()},
 round_end:m=>{if(!net.match)return;fromServer(()=>endRound(m.winner,m.reason));score=[m.score[side],m.score[1-side]];if(phase==='over')send({type:'leave_match'})},
@@ -766,7 +765,7 @@ cv.requestPointerLock=()=>{paused=pauseOpen};document.exitPointerLock=()=>{};
 addEventListener('click',e=>{const t=e.target.closest('#launchMatch,#resume,[data-queue],#queueCancel');if(!t)return;
 if(t.id==='launchMatch'||t.id==='resume')enterMatchScreen();else if(t.id==='queueCancel')leaveMatchScreen();else requestFull()},true);
 document.body.insertAdjacentHTML('beforeend',`<div id="mobileHud"><div id="lookZone"></div><div id="joyZone"><div id="joyBase"><div id="joyKnob"></div></div></div>
-<button class="tb" id="tFire">ОГОНЬ</button><button class="tb" id="tJump" data-hold="Space">Прыжок</button><button class="tb" id="tDuck">Присед</button><button class="tb" id="tReload" data-hold="KeyR">R</button><button class="tb" id="tAlt">Зум / Нож</button><button class="tb" id="tUse" data-hold="KeyE">E</button><button class="tb" id="tSlot">1–4</button><button class="tb" id="tBuy" data-hold="KeyB">B</button><button class="tb" id="tTab" data-hold="Tab">Счёт</button><button class="tb" id="tMenu">ESC</button><div id="rotate">Поверните устройство горизонтально</div></div>`);
+<button class="tb" id="tFire">ОГОНЬ</button><button class="tb" id="tJump" data-hold="Space">Прыжок</button><button class="tb" id="tDuck">Присед</button><button class="tb" id="tReload" data-hold="KeyR">R</button><button class="tb" id="tAlt">Зум / Нож</button><button class="tb" id="tUse" data-hold="KeyE">E</button><button class="tb" id="tSlot">1–4</button><button class="tb" id="tBuy" data-hold="KeyB">B</button><button class="tb" id="tTab" data-hold="Tab">Счёт</button><button class="tb" id="tMenu">ESC</button><button class="tb" id="tSpray" data-hold="KeyT">T</button><div id="rotate">Поверните устройство горизонтально</div></div>`);
 const hud=$('mobileHud'),key=(type,code)=>dispatchEvent(new KeyboardEvent(type,{code,key:code.startsWith('Digit')?code[5]:code.startsWith('Key')?code[3].toLowerCase():code,bubbles:true})),mouse=(el,type,button)=>el.dispatchEvent(new MouseEvent(type,{button,bubbles:true}));
 const releases=[];let shown=false;
 function turn(dx,dy){if(!me.alive||pauseOpen||buying)return;const s=.0052/(1+zoom*1.5);me.yaw-=dx*s;me.pitch=Math.max(-1.5,Math.min(1.5,me.pitch-dy*s))}
@@ -803,3 +802,63 @@ let standShifted=false;
 function placeStand(){const up=TOUCH&&phase==='menu'&&innerWidth<=768&&innerHeight>innerWidth&&$('playPage').classList.contains('active');
 if(up)cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.17,innerWidth,innerHeight);else if(standShifted)cam.clearViewOffset();standShifted=up}
 addEventListener('resize',placeStand);addEventListener('click',()=>setTimeout(placeStand,0));setInterval(placeStand,250);
+
+// ===== Обновление 2.0: тир, задания, серии, дуга урона, MVP, граффити, дубликаты =====
+document.body.insertAdjacentHTML('beforeend','<div id="streak"></div><div id="dmgArc"></div><div id="mvp"></div><div id="aimHud"></div>');
+const flashUi=(id,html,ms)=>{const e=$(id);e.innerHTML=html;e.classList.remove('show');void e.offsetWidth;e.classList.add('show');clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove('show'),ms)};
+// --- задания
+const QUESTS=[['kills','Сделать 10 убийств',10,350],['heads','Попасть 3 раза в голову',3,450],['wins','Выиграть 1 матч',1,600]];
+function daily(){const d=new Date().toDateString();if(profile.daily?.date!==d)profile.daily={date:d,kills:0,heads:0,wins:0,claimed:[]};return profile.daily}
+function paintQuests(){const d=daily(),h='<span class="l-kicker">ЕЖЕДНЕВНЫЕ ЗАДАНИЯ</span>'+QUESTS.map(([k,n,need,cr])=>`<div class="quest"><span>${n} · ${Math.min(need,d[k])}/${need} · +${cr} CR</span><progress max="${need}" value="${d[k]}"></progress>${d.claimed.includes(k)?'<b>✓ Получено</b>':d[k]>=need?`<button class="l-btn" data-claim="${k}">ЗАБРАТЬ НАГРАДУ</button>`:''}</div>`).join('');$('questHome').innerHTML=$('questProfile').innerHTML=h}
+function quest(k){daily()[k]++;saveProfile();paintQuests()}
+addEventListener('click',e=>{const k=e.target.dataset?.claim;if(!k)return;const d=daily(),q=QUESTS.find(x=>x[0]===k);if(d.claimed.includes(k)||d[k]<q[2])return;d.claimed.push(k);profile.credits+=q[3];saveProfile();refreshCredits();renderCases();paintQuests();uiTone(900,.2)});
+const apply2=applyProfile;applyProfile=function(p){apply2(p);paintQuests()};
+// --- серии, дуга урона, MVP
+let roundKills=new Map(),planter=null,defuser=null;
+function showArc(by){if(!by||by===me)return;const dx=by.x-me.x,dz=by.z-me.z,c=Math.cos(me.yaw),s=Math.sin(me.yaw);$('dmgArc').style.transform=`translate(-50%,-50%) rotate(${Math.atan2(dx*c-dz*s,-dx*s-dz*c)}rad)`;flashUi('dmgArc','',600)}
+const dmg2=damage;damage=function(q,dmg,by,how,head){const alive=q.alive,hp=q.hp;dmg2(q,dmg,by,how,head);
+if(q===me&&q.hp<hp)showArc(by);
+if(by===me&&q!==me&&head&&(q.hp<hp||net.match&&!net.server&&q.netId&&alive))quest('heads');
+if(!alive||q.alive||!by||by.team===q.team)return;const n=(roundKills.get(by)||0)+1;roundKills.set(by,n);
+if(by===me){quest('kills');if(n>1){flashUi('streak',['ДВОЙНОЕ УБИЙСТВО','ТРОЙНОЕ УБИЙСТВО','УЛЬТРА-СЕРИЯ','ЭЙС!'][Math.min(n,5)-2],2000);for(let i=0;i<n;i++)setTimeout(()=>snd(350+n*90+i*140,.18,.22),i*90)}}};
+const work2=work;work=function(p,dt){const had=bomb,done=bomb?.done,r=work2(p,dt);if(!had&&bomb)planter=p;if(had&&!done&&had.done)defuser=p;return r};
+function showMvp(why){const hero=why.includes('обезврежен')?defuser:why.includes('взорван')?planter:null;let best=hero;if(!best){let top=0;for(const[p,n]of roundKills)if(n>top){top=n;best=p}}
+if(!best||phase==='menu')return;const n=roundKills.get(best)||0;flashUi('mvp',`★ MVP РАУНДА: <b></b><br><small>${hero?(why.includes('взорван')?'установка заряда':'обезвреживание заряда'):'убийств: '+n}</small>`,3800);$('mvp').querySelector('b').textContent=best.name}
+const end2=endRound;endRound=function(team,why){if(selectedMode==='aim'&&!net.match)return;const was=phase,over=profileMatchPaid;end2(team,why);if(was==='end'||was==='over'||phase===was)return;setTimeout(()=>showMvp(why),0);
+if(phase==='over'&&!over&&score[0]>score[1])quest('wins')};
+// --- тир
+const range=new THREE.Group();range.visible=false;scene.add(range);
+const put=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);range.add(o);return o};
+const flat=c=>new THREE.MeshBasicMaterial({color:c});
+put(new THREE.BoxGeometry(34,.4,46),mat({color:0x3a474d,roughness:.9}),150,-.2,42);for(const x of[133,167])put(new THREE.BoxGeometry(.5,3,46),mat({color:0x5b6a70}),x,1.5,42);put(new THREE.BoxGeometry(34,8,.5),mat({color:0x26343a}),150,4,19);
+const targets=[...Array(5)].map(()=>{const t=put(new THREE.CircleGeometry(.55,28),flat(0xe0302a),0,0,0);for(const[r,c,z]of[[.36,0xffffff,.01],[.17,0xe0302a,.02]]){const i=new THREE.Mesh(new THREE.CircleGeometry(r,24),flat(c));i.position.z=z;t.add(i)}return t});
+const moveTarget=t=>t.position.set(138+R()*24,.9+R()*4,24+R()*26);
+let aim={shots:0,hits:0,end:0};
+const resetAim=()=>{aim={shots:0,hits:0,end:0};targets.forEach(moveTarget)};
+const round2=startRound;startRound=function(){roundKills=new Map();planter=defuser=null;const isAim=selectedMode==='aim'&&!net.match;range.visible=isAim;
+if(!isAim)return round2();selectedMode='dm';try{round2()}finally{selectedMode='aim'}
+phase='live';timer=1e9;for(const p of actors)if(p!==me){p.alive=false;p.mesh.visible=false;p.respawnAt=Infinity}Object.assign(me,{x:150,y:0,z:60,yaw:0,pitch:0});give(me,5);select(1);resetAim();say('Тир: 60 секунд с первого выстрела. 1–3 — оружие',4)};
+const fire2=fire;fire=function(p){if(selectedMode!=='aim'||net.match||p!==me)return fire2(p);const o=eye(p),c=Math.cos(p.pitch),d=[-Math.sin(p.yaw)*c,Math.sin(p.pitch),-Math.cos(p.yaw)*c],cd=p.cd;fire2(p);if(p.cd===cd||p.cd<=0)return;
+const g=p.guns[p.slot];if(g.id)g.mag=W[g.id][4];if(!aim.end)aim.end=T+60;aim.shots++;
+let best=null,bt=g.id?99:2.4;for(const t of targets){const v=t.position,dx=v.x-o[0],dy=v.y-o[1],dz=v.z-o[2],k=dx*d[0]+dy*d[1]+dz*d[2];if(k>0&&k<bt&&Math.hypot(dx-d[0]*k,dy-d[1]*k,dz-d[2]*k)<.55){bt=k;best=t}}
+if(best){aim.hits++;particle(best.position.x,best.position.y,best.position.z,0xffcc33,18,5,.5,.09);snd(2600,.18,.3);moveTarget(best)}};
+const upd2=update;update=function(dt){upd2(dt);if(selectedMode!=='aim'||net.match)return;me.x=Math.max(134,Math.min(166,me.x));me.z=Math.max(50,Math.min(64,me.z));
+if(aim.end&&T>=aim.end){const rec=profile.aimBest||0;say(`Время! Попаданий: ${aim.hits}`+(aim.hits>rec?' — новый рекорд':''),4);if(aim.hits>rec){profile.aimBest=aim.hits;saveProfile()}resetAim()}};
+const draw2=draw;draw=function(){draw2();const on=selectedMode==='aim'&&!net.match&&phase!=='menu';$('aimHud').style.display=on?'block':'none';$('radar').style.visibility=on?'hidden':'';
+if(on){for(const p of actors)if(p!==me)p.mesh.visible=false;const t=`Попаданий: ${aim.hits}  Точность: ${aim.shots?Math.round(aim.hits/aim.shots*100):0}%  Рекорд: ${profile.aimBest||0}  ⏱ ${aim.end?Math.max(0,Math.ceil(aim.end-T)):60}`;$('aimHud').textContent=t;$('top').textContent=''}};
+const exit2=exitToMenu;exitToMenu=function(){exit2();range.visible=false;$('aimHud').style.display='none';$('radar').style.visibility=''};$('toMenu').onclick=()=>exitToMenu();
+// --- граффити
+const tag=document.createElement('canvas');tag.width=tag.height=256;{const g=tag.getContext('2d');g.translate(128,128);g.rotate(-.12);g.strokeStyle='#ff9d00';g.lineWidth=18;g.beginPath();g.moveTo(0,-108);g.lineTo(108,0);g.lineTo(0,108);g.lineTo(-108,0);g.closePath();g.stroke();g.fillStyle='#00d2ff';g.font='bold 88px Arial';g.textAlign='center';g.fillText('СР',0,30);for(let i=0;i<500;i++){g.fillStyle=i%2?'#ff9d00':'#00d2ff';const a=R()*7,r=90+R()*35;g.fillRect(Math.cos(a)*r,Math.sin(a)*r,3,3)}}
+const tagMat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(tag),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),tagGeo=new THREE.PlaneGeometry(1.4,1.4),tags=[];let sprayAt=-1e9;
+function spray(){if(phase==='menu'||phase==='over'||!me.alive||buying||pauseOpen)return;if(T-sprayAt<10&&T>=sprayAt){say(`Баллончик: ещё ${Math.ceil(10-T+sprayAt)} с`,1.5);return}
+const o=eye(me),c=Math.cos(me.pitch),d=[-Math.sin(me.yaw)*c,Math.sin(me.pitch),-Math.cos(me.yaw)*c];let t=wallDist(o,d);if(d[1]<0)t=Math.min(t,-o[1]/d[1]);if(t>4){say('Подойдите ближе к стене',1.5);return}
+const h=o.map((v,i)=>v+d[i]*t),n=[0,1,0],b=boxes.find(b=>Math.abs(slab(o,d,b.a,b.b)-t)<.002);if(b)for(let i=0;i<3;i++)if(Math.abs(h[i]-b.a[i])<.01||Math.abs(h[i]-b.b[i])<.01){n.fill(0);n[i]=d[i]>0?-1:1;break}
+const m=new THREE.Mesh(tagGeo,tagMat);m.position.set(h[0]+n[0]*.02,h[1]+n[1]*.02,h[2]+n[2]*.02);m.lookAt(h[0]+n[0],h[1]+n[1],h[2]+n[2]);scene.add(m);tags.push(m);if(tags.length>8)scene.remove(tags.shift());sprayAt=T;
+for(let i=0;i<6;i++)setTimeout(()=>snd(3000+R()*2000,.12,.06,1),i*70)}
+addEventListener('keydown',e=>{if(e.code==='KeyT'&&!e.repeat)spray()});
+const map2=loadMap;loadMap=function(i){for(const m of tags.splice(0))scene.remove(m);map2(i)};
+// --- продажа дубликатов
+$('sellDupes').onclick=()=>{const seen=new Set(),sell=new Set();for(const it of[...profile.inventory].sort((a,b)=>(b.sell||0)-(a.sell||0))){const k=it.weaponId+'|'+it.skin;seen.has(k)?sell.add(it):seen.add(k)}
+if(!sell.size){$('inventoryCount').textContent='ДУБЛИКАТОВ НЕТ';return}const sum=[...sell].reduce((a,i)=>a+(i.sell||0),0);if($('sellDupes').dataset.ok!=='1'){$('sellDupes').dataset.ok='1';$('sellDupes').textContent=`ПОДТВЕРДИТЬ: ${sell.size} шт. за ${sum} CR`;setTimeout(()=>{$('sellDupes').dataset.ok='';$('sellDupes').textContent='ПРОДАТЬ ДУБЛИКАТЫ'},4000);return}
+profile.inventory=profile.inventory.filter(i=>!sell.has(i));profile.credits+=sum;$('sellDupes').dataset.ok='';$('sellDupes').textContent='ПРОДАТЬ ДУБЛИКАТЫ';saveProfile();refreshCredits();renderInventory();renderCases();uiTone(500,.2)};
+paintQuests();

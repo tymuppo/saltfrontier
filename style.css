@@ -88,3 +88,14 @@ body.touch #playPage.active{display:flex;flex-direction:column;padding-top:30vh}
 #netSwitch{flex-direction:column;align-items:stretch}#netSwitch>button,#netSwitch~div>.l-btn{flex:none;width:100%}
 .l-title{font-size:24px;overflow-wrap:anywhere}#launchMatch{width:100%}
 }
+
+.quests{margin-top:14px;min-height:0}.quest{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:12px}.quest span{flex:1 1 220px}.quest progress{accent-color:#ff9d00}.quest b{color:#5f8}
+#streak,#mvp,#aimHud,#dmgArc{position:fixed;left:50%;pointer-events:none}
+#streak,#mvp{transform:translateX(-50%);text-align:center;opacity:0;z-index:12;text-shadow:0 2px 8px #000;white-space:nowrap}
+#streak{top:80px;font:900 34px Arial;color:#ff9d00;letter-spacing:3px}#streak.show{animation:pop 2s forwards}
+#mvp{top:22%;background:#08161add;border-bottom:3px solid #f2c75c;padding:10px 22px}#mvp.show{opacity:1}
+@keyframes pop{0%{opacity:0;scale:2}12%{opacity:1;scale:1}80%{opacity:1}100%{opacity:0}}
+#dmgArc{top:50%;width:74vmin;height:74vmin;border-radius:50%;opacity:0;z-index:6;background:conic-gradient(from -35deg,#ff2020 0 70deg,#0000 70deg);-webkit-mask:radial-gradient(closest-side,#0000 84%,#000 86% 98%,#0000);mask:radial-gradient(closest-side,#0000 84%,#000 86% 98%,#0000)}#dmgArc.show{animation:arc .6s forwards}@keyframes arc{0%,60%{opacity:.9}100%{opacity:0}}
+#aimHud{display:none;top:12px;transform:translateX(-50%);background:#08161acc;padding:8px 16px;border-bottom:3px solid #ff9d00;white-space:nowrap;font-size:15px}
+#mobileHud #tSpray{right:180px;bottom:142px}
+@media(max-width:900px),(max-height:500px){#streak{font-size:22px;top:60px}#aimHud{font-size:11px;top:56px}}
