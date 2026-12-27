@@ -1,7 +1,7 @@
 // сенсорный экран с «пальцевым» указателем; ноутбук с тачскрином и мышью остаётся в режиме ПК
 const isTouch='ontouchstart' in window||navigator.maxTouchPoints>0,TOUCH=isTouch&&matchMedia('(pointer: coarse)').matches,joy={x:0,y:0};
 // замените на адрес своего сервера, например wss://имя-сервиса.onrender.com
-const DEFAULT_SERVER='wss://your-app.onrender.com';
+const DEFAULT_SERVER='wss://salt-server-f94b.onrender.com';
 
 const $=id=>document.getElementById(id),R=Math.random,S=3;
 const MAPS=[
