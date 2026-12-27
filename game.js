@@ -680,15 +680,21 @@ const save0=saveProfile;saveProfile=function(){save0();if(user){clearTimeout(syn
 function paintAccount(){const h=badge(profile.elo)+(user?` <b></b> <button data-act="logout">Выйти</button>`:' <button data-act="auth">ВОЙТИ / РЕГИСТРАЦИЯ</button>');for(const id of['accBar','accProfile']){$(id).innerHTML=h;const b=$(id).querySelector('b');if(b)b.textContent=user}}
 function applyProfile(p){profile={credits:2500,inventory:[],matches:0,wins:0,kills:0,mvp:0,elo:1000,...p};equippedByWeapon=profile.equippedByWeapon||{};save0();refreshCredits();renderCases();renderInventory();paintAccount()}
 function logout(){if(!user)return;user=null;let g=null;try{g=JSON.parse(localStorage.getItem('saltGuest'))}catch(e){}applyProfile(g||{})}
+// автоматический вход
+let pendingAuth=null,authRetries=0;
+const savedAuth=()=>{try{const a=JSON.parse(localStorage.getItem('saltAuth'));return a?.login&&a?.password?a:null}catch(e){return null}};
+const forgetAuth=()=>{pendingAuth=null;try{localStorage.removeItem('saltAuth')}catch(e){}};
+function autoLogin(){const a=savedAuth();if(a&&!user&&!authWait){pendingAuth={...a,auto:true};send({type:'login',login:a.login,password:a.password})}}
+function retryLogin(){authWait=false;if(savedAuth()&&authRetries++<10)setTimeout(()=>{if(!user&&!net.match)connect()},8000)}
 function connect(then){const url=($('wsUrl').value.trim()||DEFAULT_SERVER).replace(/^https:\/\//,'wss://');try{localStorage.setItem('saltServer',url)}catch(e){}
 if(net.ws&&net.ws.url.replace(/\/$/,'')===url.replace(/\/$/,'')){if(net.ws.readyState===1)return then?.();if(net.ws.readyState===0){net.ws.addEventListener('open',()=>then?.(),{once:true});return}}
 if(net.ws){net.ws.onclose=null;net.ws.close();logout()}
 let ws;try{ws=net.ws=new WebSocket(url)}catch(e){return fail('Неверный адрес сервера')}
-ws.onopen=()=>{status(true);then?.()};ws.onclose=()=>{status(false);logout();$('queueModal').classList.remove('open');fail('Нет связи с сервером');if(net.match)exitToMenu()};
+ws.onopen=()=>{status(true);autoLogin();then?.()};ws.onclose=()=>{status(false);logout();$('queueModal').classList.remove('open');fail('Нет связи с сервером');if(net.match)exitToMenu();retryLogin()};
 ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}try{on[m.type]?.(m)}catch(x){console.error(x)}}}
 function status(ok){$('wsState').textContent=ok?'● Онлайн':'● Офлайн';$('wsState').style.color=ok?'#5f8':'#f66'}
 function fail(t){$('authMsg').textContent=t;$('netMsg').textContent=t}
-function auth(type){const login=$('authLogin').value.trim(),password=$('authPass').value;fail('Подключение…');connect(()=>{if(!user){save0();try{localStorage.setItem('saltGuest',JSON.stringify(profile))}catch(e){}}send({type,login,password,...(type==='register'?{profile}:{})})})}
+function auth(type){const login=$('authLogin').value.trim(),password=$('authPass').value;fail('Подключение…');authWait=true;connect(()=>{authWait=false;pendingAuth={login,password};if(!user){save0();try{localStorage.setItem('saltGuest',JSON.stringify(profile))}catch(e){}}send({type,login,password,...(type==='register'?{profile}:{})})})}
 
 // сетевой матч
 const byId=id=>actors.find(p=>p.netId===id);
@@ -696,8 +702,8 @@ function fromServer(fn){net.server=true;try{fn()}finally{net.server=false}}
 function netRound(){fromServer(()=>startRound());for(const p of actors)if(!p.netId){p.alive=false;p.mesh.visible=false}
 const at=actors.filter(p=>p.netId&&!p.team).sort((a,b)=>a.netId-b.netId);carrier=at[0]||null;net.sent={};for(const p of actors){p.tx=null;p.pending=0}}
 const on={
-auth_success:m=>{user=m.login;applyProfile(m.profile||{});$('authModal').classList.remove('open');fail('')},
-auth_error:m=>fail(m.message),
+auth_success:m=>{user=m.login;authRetries=0;if(pendingAuth){try{localStorage.setItem('saltAuth',JSON.stringify({login:pendingAuth.login,password:pendingAuth.password}))}catch(e){}pendingAuth=null}applyProfile(m.profile||{});$('authModal').classList.remove('open');fail('')},
+auth_error:m=>{fail(m.message);if(pendingAuth?.auto){if(m.message==='Неверный логин или пароль')forgetAuth();else retryLogin()}pendingAuth=null},
 queue_status:m=>{$('queueFound').textContent=`Найдено: ${m.found} из ${m.needed}`},
 queue_cancelled:()=>$('queueModal').classList.remove('open'),
 match_found:m=>{enterMatchScreen();$('queueModal').classList.remove('open');$('caseModal').classList.remove('open');ensureAudio();AC=AC||new AudioContext();net.match=m;selectedMode='bomb';mapId=m.mapId;loadMap(mapId);side=m.yourTeam;
@@ -747,7 +753,7 @@ profile.inventory=profile.inventory.filter(i=>!picked.includes(i));for(const i o
 profile.inventory.unshift(item);picked=[];saveProfile();renderInventory();$('tradeGo').disabled=true;$('tradeGrid').innerHTML='<div class="spin">✦</div>';$('tradeInfo').textContent='Контракт выполняется…';uiTone(500,.3);
 setTimeout(()=>{$('tradeGrid').innerHTML='';const r=document.createElement('div');r.className=`l-item rarity-${item.rarity}`;r.textContent=`Получено: ${item.weapon} · ${item.name} (${item.rarityName})`;$('tradeGrid').append(r);$('tradeInfo').textContent='Готово';uiTone(900,.4)},1600)}
 
-$('accBar').onclick=$('accProfile').onclick=e=>{const a=e.target.dataset.act;if(a==='auth')$('authModal').classList.add('open');if(a==='logout'){send({type:'sync_profile',profile});net.ws.onclose=null;net.ws.close();net.ws=null;status(false);logout()}};
+$('accBar').onclick=$('accProfile').onclick=e=>{const a=e.target.dataset.act;if(a==='auth')$('authModal').classList.add('open');if(a==='logout'){forgetAuth();send({type:'sync_profile',profile});net.ws.onclose=null;net.ws.close();net.ws=null;status(false);logout()}};
 $('authIn').onclick=()=>auth('login');$('authReg').onclick=()=>auth('register');$('authClose').onclick=()=>$('authModal').classList.remove('open');
 $('toMenu').onclick=exitToMenu;$('tradeOpen').onclick=()=>{picked=[];tradeList();$('tradeModal').classList.add('open')};$('tradeGo').onclick=trade;$('tradeClose').onclick=()=>$('tradeModal').classList.remove('open');
 $('netSwitch').onclick=e=>{const v=e.target.dataset.net;if(v===undefined)return;const onl=v==='1';$('playPage').classList.toggle('net-on',onl);for(const b of $('netSwitch').children)b.classList.toggle('secondary',b!==e.target);if(onl)connect()};
@@ -945,3 +951,5 @@ $('promoGo').onclick=()=>{const code=$('promo').value.trim().toUpperCase(),c=COD
 profile.usedCodes.push(code);profile.credits+=c[0];profile.elo+=c[1];saveProfile();refreshCredits();renderCases();paintAccount();$('promo').value='';say_(`+${c[0]} CR${c[1]?` и +${c[1]} ELO`:''}`)};
 const apply3=applyProfile;applyProfile=function(p){apply3(p);paintCharms()};
 paintCharms();
+// вход сразу после загрузки страницы, если он был сохранён
+if(savedAuth())connect();
