@@ -231,25 +231,3 @@ if (panel) {
 }
 window.saltSound = { output: () => (graph() ? master : null) };
 })();
-E
-node --check sound-pro.js && sed -i 's#<script src="maps-update.js"></script>#<script src="maps-update.js"></script>\n<script src="sound-pro.js"></script>#' index.html && grep -c sound-pro index.html
-cat > s3.py <<'E'
-from playwright.sync_api import sync_playwright
-with sync_playwright() as p:
-  b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--disable-dev-shm-usage','--autoplay-policy=no-user-gesture-required']);errs=[]
-  pg=b.new_page(viewport={'width':480,'height':270});pg.on('pageerror',lambda e:errs.append((e.stack or str(e))[:300]))
-  pg.route('**/three.min.js',lambda r:r.fulfill(path='/tmp/node_modules/three/build/three.min.js',content_type='text/javascript'))
-  pg.route('**/examples/js/**',lambda r:r.fulfill(path='/tmp/node_modules/three/examples/js/'+r.request.url.split('examples/js/')[1],content_type='text/javascript'))
-  pg.add_init_script("HTMLElement.prototype.requestPointerLock=function(){Object.defineProperty(document,'pointerLockElement',{value:this,configurable:true});document.onpointerlockchange&&document.onpointerlockchange()}")
-  pg.goto('file:///tmp/m6/index.html');pg.wait_for_timeout(1200)
-  pg.evaluate("quality='low';applyQuality();launchMatch.click()");pg.wait_for_timeout(800)
-  pg.evaluate("phase='live';timer=999;actors.forEach(a=>{if(a!==me){a.alive=false}});window.an=null;const o=saltSound.output();an=AC.createAnalyser();an.fftSize=32768;o.connect(an);window.peakNow=()=>{const d=new Float32Array(an.fftSize);an.getFloatTimeDomainData(d);return +Math.max(...d.map(Math.abs)).toFixed(3)}")
-  for i in range(7):
-    pg.evaluate(f"(()=>{{const s={i}===0?3:({i}<3?2:1);me.guns[s]={{id:{i},mag:W[{i}][4],res:60}};select(s);me.cd=0;fire(me)}})()");pg.wait_for_timeout(250);print(i,pg.evaluate("peakNow()"),end='; ');pg.wait_for_timeout(700)
-  print()
-  pg.evaluate("me.guns[1]={id:5,mag:3,res:60};select(1);reload(me)");pg.wait_for_timeout(1600);print('reload',pg.evaluate("peakNow()"))
-  for m in range(6):
-    pg.evaluate(f"mapId={m};snd(100,.075,.12,1,me)");pg.wait_for_timeout(200)
-  print('steps',pg.evaluate("peakNow()"))
-  pg.evaluate("me.y=4;me.vy=-.1");pg.wait_for_timeout(2500);print('land',pg.evaluate("[me.y,peakNow()]"))
-  pg.evaluate("soundVol.value=0;soundVol.dispatchEvent(new Event('input'))");pg.wait_for_timeout(2500);pg.evaluate("me.cd=0;fire(me)");pg.wait_for_timeout(1200);print('muted',pg.evaluate("[peakNow(),localStorage.getItem('saltVol')]"),errs[:4]);b.close()
