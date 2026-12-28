@@ -1111,8 +1111,10 @@ function installWeaponModels(){
    }
   };
 
-    if(me?.alive)viewModel();
- },0);
+   if(me?.alive)viewModel();
+  },0);
  }
-}
+
+
+
 
