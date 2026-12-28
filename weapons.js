@@ -93,33 +93,95 @@ flashMesh.visible=vm.visible&&id>0&&muzzle.intensity>1;if(flashMesh.visible)flas
 addEventListener('keydown',e=>{if(phase!=='menu'&&(e.code==='KeyC'||e.code==='KeyA'&&keys.KeyD||e.code==='KeyD'&&keys.KeyA))me.spray=0});
 }
 
+let _vmBolt=null,_vmBoltZ=0,_vmKnifeSpin=null;
 function installWeaponModels(){
-// модели оружия: скошенные боковые профили и цилиндры
-const steel=mat({color:0x20262b,metalness:.85,roughness:.32}),black=mat({color:0x0e1113,metalness:.3,roughness:.6}),wood=mat({color:0x8a4a1f,roughness:.55,map:woodTex}),olive=mat({color:0x4d5c33,roughness:.6}),lens=mat({color:0x55bbff,metalness:.9,roughness:.05,transparent:true,opacity:.35}),dot=new THREE.MeshBasicMaterial({color:0xff2020}),chrome=mat({color:0xe8eef2,metalness:.9,roughness:.15});
-const view3=viewModel;viewModel=function(){view3();const root=vm.children[0],id=me.slot<4&&me.guns?.[me.slot]?me.guns[me.slot].id:-1;if(!root||id<0)return;root.clear();mag=null;
+const steel=mat({color:0x22282d,metalness:.88,roughness:.24}),darkSteel=mat({color:0x13171a,metalness:.85,roughness:.35}),polymer=mat({color:0x181c20,metalness:.18,roughness:.75}),wood=mat({color:0x8a481d,roughness:.52,map:woodTex}),olive=mat({color:0x4b5c34,roughness:.58}),lens=mat({color:0x4ec4ff,metalness:.92,roughness:.04,transparent:true,opacity:.42}),dot=new THREE.MeshBasicMaterial({color:0xff2424}),chrome=mat({color:0xedf2f7,metalness:.95,roughness:.12});
+const view3=viewModel;viewModel=function(){view3();const root=vm.children[0],id=me.slot<4&&me.guns?.[me.slot]?me.guns[me.slot].id:-1;if(!root||id<0)return;root.clear();mag=null;_vmBolt=null;_vmKnifeSpin=null;
 const skinned=skinMat(id),put=(g,m,f,u,x=0,p=root)=>{const o=new THREE.Mesh(g,m);o.position.set(.22+x,-.2+u,-.3-f);p.add(o);return o};
-const prof=(pts,w,m,p=root,x=0)=>{const s=new THREE.Shape();pts.forEach(([a,b],i)=>i?s.lineTo(a,b):s.moveTo(a,b));const g=new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:2});g.translate(0,0,-w/2);g.rotateY(Math.PI/2);return put(g,m,0,0,x,p)};
-const tube=(r,a,b,u,m=steel,x=0,r2=r)=>{const o=put(new THREE.CylinderGeometry(r,r2,b-a,16),m,(a+b)/2,u,x);o.rotation.x=-Math.PI/2;return o};
-const B=(w,h,d,f,u,m=steel,x=0)=>put(new THREE.BoxGeometry(w,h,d),m,f,u,x);
-const rail=(a,b,u)=>{B(.026,.008,b-a,(a+b)/2,u,black);for(let f=a;f<b;f+=.028)B(.036,.012,.014,f,u+.008,black)};
-const hand=(f,u,x)=>{const glove=paint(me.team?0x1d4a63:0x7a4d12,{roughness:.9}),skinTone=paint(0x2a3136,{roughness:1});put(new THREE.SphereGeometry(.043,14,10),glove,f,u,x).scale.set(1,.85,1.25);
-for(let k=0;k<4;k++){const c=put(new THREE.CylinderGeometry(.011,.012,.075,8),glove,f+.035-k*.023,u+.012,x-Math.sign(x||1)*.028);c.rotation.z=Math.PI/2}
-const a=put(new THREE.CylinderGeometry(.038,.062,.42,14),skinTone,f-.17,u-.13,x+(x<0?-.09:.08));a.rotation.set(-1.05,0,x<0?-.45:.35)};
-const trigger=(f,u)=>{const t=put(new THREE.TorusGeometry(.032,.006,8,16,Math.PI),black,f,u);t.rotation.set(Math.PI,Math.PI/2,0);B(.008,.032,.01,f,u-.012,chrome)};
-const collimator=(f,u)=>{const r=put(new THREE.TorusGeometry(.036,.009,12,24),black,f,u+.045);put(new THREE.CircleGeometry(.033,24),lens,f,u+.045);put(new THREE.SphereGeometry(.004,8,8),dot,f,u+.045);B(.05,.022,.07,f,u,black)};
-const magazine=pts=>{mag=new THREE.Group();root.add(mag);prof(pts,.038,black,mag);mag.y0=0};
-if(id===0){const blade=skin||equippedByWeapon[0]!=null?skinned.clone():chrome;blade.metalness=.9;blade.roughness=.15;const g=new THREE.Group();g.position.set(.22,-.2,-.4);g.rotation.set(.45,.1,-.25);root.add(g);const old=root;
-const part=(pts,w,m)=>{const o=prof(pts,w,m,g);o.position.set(0,0,0)};part([[0,-.022],[.2,-.034],[.31,-.005],[.36,.05],[.25,.026],[0,.026]],.007,blade);part([[.02,.008],[.24,.008],[.2,.018],[.02,.018]],.012,steel);part([[-.018,-.06],[.012,-.06],[.012,.055],[-.018,.055]],.04,steel);part([[-.16,-.028],[-.02,-.022],[-.02,.026],[-.16,.02],[-.18,-.004]],.032,black);hand(.0,-.03,.0);return}
-if(id===1||id===2){const big=id===2?1.18:1,L=.27*big;prof([[0,0],[L,0],[L,.045*big],[L-.02,.062*big],[.015,.062*big],[0,.045]],.048*big,skinned);prof([[.01,-.03],[L-.02,-.03],[L-.02,0],[.01,0]],.04,steel);
-prof([[0,-.025],[.085,-.025],[.05,-.17],[-.035,-.165]],.042,black);for(let k=0;k<5;k++)B(.05,.006,.05,.012-k*.008,-.06-k*.022,steel);B(.004,.026,.07,L*.55,.04*big,black,.028*big);prof([[-.028,.03],[0,.02],[0,.055],[-.02,.065]],.016,steel);for(let k=0;k<5;k++)B(.053*big,.034,.006,.025+k*.014,.028,black);
-B(.008,.018,.012,L-.02,.075*big,black);B(.01,.018,.016,.03,.075*big,black,-.014);B(.01,.018,.016,.03,.075*big,black,.014);tube(.012*big,L,L+.025,.028,black);trigger(.11,-.03);magazine([[-.03,-.17],[.05,-.175],[.05,-.19],[-.03,-.185]]);hand(.015,-.085,.012);hand(.04,-.12,-.035);return}
+const prof=(coords,w,m,p=root,x=0,bv=.005)=>{const s=new THREE.Shape();for(let i=0;i<coords.length;i+=2)i?s.lineTo(coords[i],coords[i+1]):s.moveTo(coords[i],coords[i+1]);const g=new THREE.ExtrudeGeometry(s,{depth:w,bevelEnabled:true,bevelThickness:bv,bevelSize:bv,bevelSegments:2});g.translate(0,0,-w/2);g.rotateY(Math.PI/2);return put(g,m,0,0,x,p)};
+const tube=(r,a,b,u,m=steel,x=0,r2=r,p=root)=>{const o=put(new THREE.CylinderGeometry(r,r2,b-a,18),m,(a+b)/2,u,x,p);o.rotation.x=-Math.PI/2;return o};
+const B=(w,h,d,f,u,m=steel,x=0,p=root)=>put(new THREE.BoxGeometry(w,h,d),m,f,u,x,p);
+const rail=(a,b,u)=>{B(.024,.007,b-a,(a+b)/2,u,darkSteel);for(let f=a;f<b;f+=.024)B(.032,.01,.012,f,u+.007,darkSteel)};
+const hand=(f,u,x)=>{const glove=mat({color:me.team?0x1b4760:0x6e4314,roughness:.88}),cuff=mat({color:me.team?0x277aa6:0xd48322,metalness:.2,roughness:.5}),palm=mat({color:0x1b2024,roughness:.95}),g=new THREE.Group();root.add(g);
+put(new THREE.SphereGeometry(.044,16,12),glove,f,u,x,g).scale.set(.95,.82,1.25);
+put(new THREE.SphereGeometry(.038,14,10),palm,f+.01,u-.006,x-Math.sign(x||1)*.014,g).scale.set(.85,.78,1.1);
+for(let k=0;k<4;k++){const kz=f+.036-k*.022,ky=u+.016-k*.002,kx=x-Math.sign(x||1)*.022;put(new THREE.SphereGeometry(.012,10,8),darkSteel,kz,ky+.006,kx,g);const f1=put(new THREE.CylinderGeometry(.01,.011,.045,10),glove,kz,ky-.006,kx-Math.sign(x||1)*.022,g);f1.rotation.z=Math.PI/2.2*Math.sign(x||1);const f2=put(new THREE.CylinderGeometry(.009,.01,.038,10),glove,kz,ky-.028,kx-Math.sign(x||1)*.036,g);f2.rotation.z=Math.PI/6*Math.sign(x||1)}
+const thumb=put(new THREE.CylinderGeometry(.011,.013,.055,10),glove,f+.032,u+.024,x-Math.sign(x||1)*.028,g);thumb.rotation.set(.7,0,Math.sign(x||1)*.5);
+const cuffRing=put(new THREE.TorusGeometry(.044,.011,10,20),cuff,f-.055,u-.025,x+Math.sign(x||1)*.012,g);cuffRing.rotation.set(1.05,0,x<0?-.35:.3);
+const arm=put(new THREE.CylinderGeometry(.043,.065,.42,16),glove,f-.2,u-.14,x+(x<0?-.09:.085),g);arm.rotation.set(-1.05,0,x<0?-.42:.34)};
+const trigger=(f,u)=>{const t=put(new THREE.TorusGeometry(.03,.0055,10,18,Math.PI),darkSteel,f,u);t.rotation.set(Math.PI,Math.PI/2,0);const trig=put(new THREE.CylinderGeometry(.004,.003,.026,8),chrome,f+.004,u-.01);trig.rotation.x=.35};
+const collimator=(f,u)=>{B(.044,.016,.065,f,u,darkSteel);const hood=put(new THREE.CylinderGeometry(.032,.034,.048,22,1,true,0,Math.PI*1.35),darkSteel,f,u+.036);hood.rotation.set(Math.PI/2,0,Math.PI*.825);put(new THREE.CircleGeometry(.03,24),lens,f,u+.036);put(new THREE.SphereGeometry(.0035,8,8),dot,f,u+.036)};
+const magazine=coords=>{mag=new THREE.Group();root.add(mag);prof(coords,.036,polymer,mag,0,.003);mag.y0=0};
+
+if(id===0){const blade=skin||equippedByWeapon[0]!=null?skinned.clone():chrome;blade.metalness=.92;blade.roughness=.14;
+const g=new THREE.Group();g.position.set(.22,-.2,-.42);g.rotation.set(.38,.12,-.22);root.add(g);
+const spin=new THREE.Group();spin.position.set(0,-.01,.08);g.add(spin);_vmKnifeSpin=spin;
+const part=(coords,w,m,bv=.004)=>{const o=prof(coords,w,m,spin,0,bv);o.position.set(0,0,-.08);return o};
+part([.01,-.015,.14,-.032,.25,-.006,.31,.048,.22,.022,.01,.022],.006,blade,.002);
+part([.03,.006,.21,.005,.18,.015,.03,.015],.01,darkSteel,.001);
+part([-.14,-.026,-.01,-.018,.015,-.038,.025,-.032,.012,.042,-.01,.024,-.14,.018,-.16,-.004],.028,polymer,.005);
+const ring=put(new THREE.TorusGeometry(.024,.0065,12,24),darkSteel,-.168,-.004,0,spin);ring.position.set(0,-.004,.088);ring.rotation.y=Math.PI/2;
+hand(-.02,-.035,.01);return}
+
+if(id===1||id===2){const big=id===2?1.2:1,L=.27*big;
+prof([.01,-.028,L-.015,-.028,L-.015,.002,.01,.002],.042*big,polymer,root,0,.004);
+prof([0,-.022,.082,-.022,.048,-.165,-.035,-.16],.04*big,polymer,root,0,.005);
+for(let k=0;k<5;k++)B(.046*big,.005,.046*big,.012-k*.008,-.058-k*.021,darkSteel);
+const slide=new THREE.Group();root.add(slide);_vmBolt=slide;_vmBoltZ=0;
+prof([0,.002,L,.002,L,.044*big,L-.018,.06*big,.014,.06*big,0,.044*big],.046*big,skinned,slide,0,.005);
+B(.012,.022,.055,L*.52,.038*big,darkSteel,.02*big,slide);
+for(let k=0;k<5;k++)B(.05*big,.032,.005,.024+k*.013,.028*big,darkSteel,0,slide);
+B(.007,.016,.012,L-.018,.072*big,darkSteel,0,slide);B(.009,.016,.015,.028,.072*big,darkSteel,-.013*big,slide);B(.009,.016,.015,.028,.072*big,darkSteel,.013*big,slide);
+prof([-.024,.028,0,.018,0,.05,-.018,.06],.014,steel,root,0,.002);
+tube(.013*big,L-.01,L+.026,.028*big,darkSteel);tube(.009*big,L+.01,L+.028,.028*big,polymer);
+trigger(.105,-.028);magazine([-.028,-.165,.048,-.17,.048,-.185,-.028,-.18]);hand(.015,-.085,.012);hand(.038,-.115,-.032);return}
+
 const rifle=id===5,sniper=id===6,body=sniper?(equippedByWeapon[6]!=null?skinned:olive):skinned;
-prof([[0,-.035],[.34,-.035],[.34,.025],[.3,.04],[.02,.04],[0,.02]],.06,body);trigger(.1,-.045);prof([[.02,-.03],[.085,-.03],[.045,-.17],[-.025,-.16]],.038,rifle?wood:black);
-prof([[0,.028],[-.09,.022],[-.27,.0],[-.28,-.11],[-.23,-.12],[-.09,-.05],[0,-.035]],.04,rifle?wood:sniper?body:black);B(.05,.13,.02,-.285,-.055,black);hand(.02,-.09,.012);
-if(rifle){magazine([[.15,-.035],[.23,-.035],[.265,-.13],[.34,-.22],[.27,-.25],[.19,-.16]]);for(let f=.04;f<.31;f+=.04)tube(.033,f,f+.014,.028,steel);
-prof([[.35,-.035],[.55,-.028],[.55,.008],[.35,.012]],.058,wood);prof([[.36,.028],[.52,.028],[.52,.058],[.36,.058]],.036,wood);tube(.012,.52,.66,.043);tube(.013,.34,.86,.0);tube(.02,.82,.9,0,black);B(.01,.085,.02,.76,.04,black);B(.04,.02,.05,.3,.05,black);B(.008,.018,.02,.3,.067,black,-.012);B(.008,.018,.02,.3,.067,black,.012);B(.004,.022,.08,.2,.012,black,.034);hand(.45,-.05,-.02)}
-else if(id===3){magazine([[.17,-.035],[.23,-.035],[.23,-.25],[.17,-.25]]);prof([[.34,-.03],[.48,-.025],[.48,.025],[.34,.03]],.054,black);rail(.04,.46,.046);for(let k=0;k<4;k++)B(.058,.012,.018,.36+k*.03,0,steel);tube(.014,.46,.54,0);tube(.033,.52,.82,0,black);for(let k=0;k<3;k++)tube(.035,.56+k*.09,.57+k*.09,0,steel);collimator(.17,.075);hand(.41,-.06,-.02)}
-else if(sniper){magazine([[.16,-.035],[.25,-.035],[.25,-.13],[.16,-.13]]);prof([[.34,-.045],[.6,-.025],[.6,.01],[.34,.02]],.064,body);tube(.017,.34,1.12,0,steel,0,.022);tube(.03,1.1,1.2,0,black);for(let k=0;k<3;k++)tube(.036,1.12+k*.028,1.132+k*.028,0,steel);
-tube(.028,.02,.34,.11,black);tube(.046,.34,.45,.11,black,0,.03);tube(.035,-.05,.02,.11,black,0,.042);put(new THREE.CircleGeometry(.04,20),lens,-.052,.11);for(const f of[.07,.27]){tube(.034,f,f+.025,.11,steel);B(.022,.06,.025,f+.012,.065,steel)}tube(.014,.16,.2,.15,steel);tube(.009,.18,.27,-.005,chrome,.055);for(const x of[-.025,.025])tube(.006,.45,.75,-.045,black,x);hand(.45,-.07,-.02)}
-else{tube(.019,.34,.82,.012);tube(.022,.34,.72,-.03);prof([[.4,-.062],[.58,-.062],[.58,-.01],[.4,-.01]],.06,wood);for(let k=0;k<6;k++)B(.07,.05,.008,.42+k*.028,-.036,black);B(.008,.022,.012,.8,.04,chrome);rail(.05,.3,.046);hand(.49,-.075,-.02)}};
+prof([0,-.034,.34,-.034,.34,.024,.3,.038,.02,.038,0,.02],.056,body,root,0,.005);
+trigger(.1,-.044);prof([.02,-.03,.084,-.03,.044,-.168,-.025,-.158],.036,rifle?wood:polymer,root,0,.005);
+prof([0,.028,-.09,.022,-.27,0,-.28,-.11,-.23,-.12,-.09,-.05,0,-.034],.038,rifle?wood:sniper?body:polymer,root,0,.006);
+B(.046,.125,.018,-.284,-.055,polymer);hand(.02,-.09,.012);
+
+if(rifle){magazine([.15,-.034,.23,-.034,.265,-.13,.34,-.22,.27,-.25,.19,-.16]);
+for(let f=.04;f<.31;f+=.045)tube(.031,f,f+.012,.028,darkSteel);
+const boltGrp=new THREE.Group();root.add(boltGrp);_vmBolt=boltGrp;_vmBoltZ=0;
+B(.008,.018,.075,.21,.014,chrome,.032,boltGrp);tube(.006,.21,.225,.014,chrome,.044,boltGrp);
+prof([.35,-.034,.56,-.026,.56,.008,.35,.012],.054,wood,root,0,.005);
+prof([.36,.028,.53,.028,.53,.056,.36,.056],.034,wood,root,0,.004);
+tube(.012,.53,.67,.042,steel);tube(.014,.34,.86,0,darkSteel);tube(.022,.83,.91,0,darkSteel);
+B(.009,.082,.018,.77,.038,darkSteel);B(.038,.018,.048,.3,.048,darkSteel);B(.007,.016,.018,.3,.065,darkSteel,-.011);B(.007,.016,.018,.3,.065,darkSteel,.011);
+hand(.45,-.05,-.02)}
+
+else if(id===3){magazine([.17,-.034,.225,-.034,.225,-.25,.17,-.25]);
+prof([.34,-.028,.49,-.024,.49,.024,.34,.028],.05,polymer,root,0,.005);
+rail(.04,.47,.045);for(let k=0;k<4;k++)B(.054,.011,.016,.36+k*.03,0,darkSteel);
+const boltGrp=new THREE.Group();root.add(boltGrp);_vmBolt=boltGrp;_vmBoltZ=0;B(.008,.014,.05,.24,.02,steel,.029,boltGrp);
+tube(.014,.47,.54,0,steel);tube(.031,.52,.82,0,darkSteel);
+for(let k=0;k<4;k++)tube(.033,.55+k*.07,.562+k*.07,0,steel);
+collimator(.17,.055);hand(.41,-.06,-.02)}
+
+else if(sniper){magazine([.16,-.034,.25,-.034,.25,-.125,.16,-.125]);
+prof([.34,-.044,.61,-.024,.61,.01,.34,.02],.06,body,root,0,.006);
+tube(.018,.34,1.12,0,steel,0,.023);tube(.032,1.1,1.21,0,darkSteel);
+for(let k=0;k<3;k++)tube(.037,1.12+k*.028,1.132+k*.028,0,steel);
+tube(.026,.02,.34,.108,darkSteel);tube(.044,.34,.46,.108,darkSteel,0,.028);tube(.034,-.055,.02,.108,darkSteel,0,.04);
+put(new THREE.CircleGeometry(.038,24),lens,-.057,.108);
+for(const f of[.07,.27]){tube(.032,f,f+.024,.108,steel);B(.02,.058,.024,f+.012,.064,steel)}
+tube(.013,.16,.2,.146,steel);
+const boltGrp=new THREE.Group();root.add(boltGrp);_vmBolt=boltGrp;_vmBoltZ=0;
+tube(.011,.15,.27,.005,chrome,.034,boltGrp);tube(.005,.18,.195,-.012,chrome,.052,boltGrp);put(new THREE.SphereGeometry(.013,12,10),darkSteel,.185,-.032,.065,boltGrp);
+for(const x of[-.024,.024])tube(.0065,.46,.76,-.044,darkSteel,x);
+hand(.45,-.07,-.02)}
+
+else{tube(.02,.34,.84,.014,steel);tube(.022,.34,.74,-.028,darkSteel);
+const pumpGrp=new THREE.Group();root.add(pumpGrp);_vmBolt=pumpGrp;_vmBoltZ=0;
+prof([.41,-.06,.59,-.06,.59,-.008,.41,-.008],.056,wood,pumpGrp,0,.005);
+for(let k=0;k<6;k++)B(.064,.046,.007,.43+k*.028,-.034,darkSteel,0,pumpGrp);
+B(.008,.02,.012,.82,.042,chrome);rail(.05,.32,.045);hand(.49,-.075,-.02)}};
 }
+
+const _drawBoltBase=draw;draw=function(){_drawBoltBase();const id=me.slot<4&&me.guns?.[me.slot]?me.guns[me.slot].id:-1;
+if(_vmKnifeSpin&&id===0)_vmKnifeSpin.rotation.x=inspectLeft>0?(1-inspectLeft/.95)*Math.PI*4:0;
+if(_vmBolt&&id>0){const p=Math.min(1,Math.max(0,me.cd/(W[id][3]||1)));const k=id===4||id===6?Math.sin(Math.PI*p):p;
+_vmBolt.position.z=_vmBoltZ+k*(id===4?.11:id===6?.09:.055);if(id===6)_vmBolt.rotation.z=k*.65}};
+
