@@ -1,4 +1,3 @@
-
 (() => {
 'use strict';
 
@@ -666,8 +665,7 @@ function buildHead(parent, team) {
         );
     }
 }
-
-// ============================================================
+    // ============================================================
 // LEGS — 0.00 TO 0.92
 // ============================================================
 
@@ -998,7 +996,6 @@ function buildArm(parent, team, side) {
     sphere(
         hand,
         side * -0.04,
-        0.005,
         -0.045,
         0.018,
         0.017,
@@ -1378,8 +1375,7 @@ function createWeapon(id, team) {
 
     return root;
 }
-
-// ============================================================
+    // ============================================================
 // BOMB BACKPACK
 // ============================================================
 
@@ -1574,19 +1570,19 @@ function buildOperator(p, preview = false) {
 
     // Initial bent-arm pose
     rightArm.shoulder.rotation.set(
-        -0.95,
+        0.85,
         0,
-        -0.12
+        0.15
     );
 
     leftArm.shoulder.rotation.set(
-        -0.85,
+        0.75,
         0,
-        0.18
+        -0.25
     );
 
-    rightArm.elbow.rotation.x = -0.55;
-    leftArm.elbow.rotation.x = -0.65;
+    rightArm.elbow.rotation.x = 0.75;
+    leftArm.elbow.rotation.x = 0.75;
 
     // Bomb
     const bomb = buildBomb(root);
@@ -1710,33 +1706,37 @@ function animateOperator(p, rig, dt) {
     // IMPORTANT: rebuild when the player's team changes.
     if (rig.team !== (p.team === 1 ? 1 : 0)) {
         rig = buildOperator(p, rig.preview);
+        if (!rig) return null;
     }
 
     const alive = p.alive !== false;
-
     const moving = !!p.moving;
-
     const duck = !!p.duck;
-
     const speed = moving ? 1 : 0;
 
     rig.walk += dt * (moving ? 10 : 2);
 
     const wave = Math.sin(rig.walk);
-
     const reverseWave = Math.sin(rig.walk + PI);
 
-    // Crouching
+    // Keep the inner rig upright. game.js rotates p.mesh for death.
+    rig.root.rotation.x = 0;
+    rig.root.rotation.z = 0;
+
+    // Weapon is not held by a dead operator.
+    rig.weapon.visible = alive;
+
+    // Smoothly track the crouch state while alive.
     rig.crouch = smooth(
         rig.crouch,
-        duck ? 1 : 0,
+        alive && duck ? 1 : 0,
         9,
         dt
     );
 
     const crouch = rig.crouch;
 
-    // Falling
+    // Keep the fall value available for compatibility with the game state.
     rig.fall = smooth(
         rig.fall,
         alive ? 0 : Math.max(0.15, Number(p.fall) || 0.8),
@@ -1744,135 +1744,236 @@ function animateOperator(p, rig, dt) {
         dt
     );
 
-    const fall = rig.fall;
-
-    // Leg swing
-    rig.leftLeg.hip.rotation.x = smooth(
-        rig.leftLeg.hip.rotation.x,
-        wave * 0.48 * speed + crouch * 0.30,
-        12,
-        dt
-    );
-
-    rig.rightLeg.hip.rotation.x = smooth(
-        rig.rightLeg.hip.rotation.x,
-        reverseWave * 0.48 * speed + crouch * 0.30,
-        12,
-        dt
-    );
-
-    // Knee movement
-    rig.leftLeg.knee.rotation.x = smooth(
-        rig.leftLeg.knee.rotation.x,
-        Math.max(0, -wave) * 0.55 + crouch * 0.8,
-        12,
-        dt
-    );
-
-    rig.rightLeg.knee.rotation.x = smooth(
-        rig.rightLeg.knee.rotation.x,
-        Math.max(0, -reverseWave) * 0.55 + crouch * 0.8,
-        12,
-        dt
-    );
-
-    // Feet
-    rig.leftLeg.boot.rotation.x = wave * 0.10 * speed;
-
-    rig.rightLeg.boot.rotation.x = reverseWave * 0.10 * speed;
-
-    // Arms maintain weapon grip
-    rig.leftArm.shoulder.rotation.x = smooth(
-        rig.leftArm.shoulder.rotation.x,
-        -0.85 + reverseWave * 0.035 * speed,
-        8,
-        dt
-    );
-
-    rig.rightArm.shoulder.rotation.x = smooth(
-        rig.rightArm.shoulder.rotation.x,
-        -0.95 + wave * 0.035 * speed,
-        8,
-        dt
-    );
-
-    rig.leftArm.elbow.rotation.x = -0.65;
-
-    rig.rightArm.elbow.rotation.x = -0.55;
-
-    // Pitch follows player's look direction
-    const pitch = THREE.MathUtils.clamp(
-        Number(p.pitch) || 0,
-        -1.15,
-        1.15
-    );
-
-    rig.upper.rotation.x = smooth(
-        rig.upper.rotation.x,
-        -pitch * 0.65,
-        10,
-        dt
-    );
-
-    // Small torso rotation while walking
-    rig.upper.rotation.z = smooth(
-        rig.upper.rotation.z,
-        wave * 0.025 * speed,
-        8,
-        dt
-    );
-
-    // Crouch height
-    rig.root.position.y = -crouch * 0.32;
-
-    rig.upper.position.y = -crouch * 0.08;
-
-    // Walking bounce
-    rig.root.position.y +=
-        Math.abs(Math.sin(rig.walk * 2)) *
-        0.018 *
-        speed;
-
-    // Death
-    rig.root.rotation.z = smooth(
-        rig.root.rotation.z,
-        alive ? 0 : -fall * 1.15,
-        5,
-        dt
-    );
-
-    rig.root.rotation.x = smooth(
-        rig.root.rotation.x,
-        alive ? 0 : fall * 0.15,
-        5,
-        dt
-    );
-
-    // Death pose
-    if (!alive) {
-        rig.leftArm.shoulder.rotation.x = smooth(
-            rig.leftArm.shoulder.rotation.x,
-            -0.15,
-            3,
+    if (alive) {
+        // Leg swing.
+        rig.leftLeg.hip.rotation.x = smooth(
+            rig.leftLeg.hip.rotation.x,
+            wave * 0.48 * speed + crouch * 0.30,
+            12,
             dt
         );
 
+        rig.rightLeg.hip.rotation.x = smooth(
+            rig.rightLeg.hip.rotation.x,
+            reverseWave * 0.48 * speed + crouch * 0.30,
+            12,
+            dt
+        );
+
+        // Knee movement.
+        rig.leftLeg.knee.rotation.x = smooth(
+            rig.leftLeg.knee.rotation.x,
+            Math.max(0, -wave) * 0.55 + crouch * 0.8,
+            12,
+            dt
+        );
+
+        rig.rightLeg.knee.rotation.x = smooth(
+            rig.rightLeg.knee.rotation.x,
+            Math.max(0, -reverseWave) * 0.55 + crouch * 0.8,
+            12,
+            dt
+        );
+
+        // Feet.
+        rig.leftLeg.boot.rotation.x = wave * 0.10 * speed;
+        rig.rightLeg.boot.rotation.x = reverseWave * 0.10 * speed;
+
+        // Arms reach forward toward the weapon (-Z).
         rig.rightArm.shoulder.rotation.x = smooth(
             rig.rightArm.shoulder.rotation.x,
-            -0.15,
-            3,
+            0.85 + wave * 0.035 * speed,
+            8,
+            dt
+        );
+
+        rig.leftArm.shoulder.rotation.x = smooth(
+            rig.leftArm.shoulder.rotation.x,
+            0.75 + reverseWave * 0.035 * speed,
+            8,
+            dt
+        );
+
+        rig.rightArm.shoulder.rotation.y = smooth(
+            rig.rightArm.shoulder.rotation.y,
+            0,
+            8,
+            dt
+        );
+
+        rig.leftArm.shoulder.rotation.y = smooth(
+            rig.leftArm.shoulder.rotation.y,
+            0,
+            8,
+            dt
+        );
+
+        rig.rightArm.shoulder.rotation.z = smooth(
+            rig.rightArm.shoulder.rotation.z,
+            0.15,
+            8,
+            dt
+        );
+
+        rig.leftArm.shoulder.rotation.z = smooth(
+            rig.leftArm.shoulder.rotation.z,
+            -0.25,
+            8,
+            dt
+        );
+
+        rig.rightArm.elbow.rotation.x = smooth(
+            rig.rightArm.elbow.rotation.x,
+            0.75,
+            8,
+            dt
+        );
+
+        rig.leftArm.elbow.rotation.x = smooth(
+            rig.leftArm.elbow.rotation.x,
+            0.75,
+            8,
+            dt
+        );
+
+        // Pitch follows the player's look direction.
+        const pitch = THREE.MathUtils.clamp(
+            Number(p.pitch) || 0,
+            -1.15,
+            1.15
+        );
+
+        rig.upper.rotation.x = smooth(
+            rig.upper.rotation.x,
+            -pitch * 0.65,
+            10,
+            dt
+        );
+
+        // Small torso rotation while walking.
+        rig.upper.rotation.z = smooth(
+            rig.upper.rotation.z,
+            wave * 0.025 * speed,
+            8,
+            dt
+        );
+
+        // Crouch height and walking bounce.
+        rig.root.position.y = -crouch * 0.32;
+
+        rig.upper.position.y = -crouch * 0.08;
+
+        rig.root.position.y +=
+            Math.abs(Math.sin(rig.walk * 2)) *
+            0.018 *
+            speed;
+    } else {
+        // Dead pose: straighten both legs and knees.
+        rig.leftLeg.hip.rotation.x = smooth(
+            rig.leftLeg.hip.rotation.x,
+            0,
+            5,
+            dt
+        );
+
+        rig.rightLeg.hip.rotation.x = smooth(
+            rig.rightLeg.hip.rotation.x,
+            0,
+            5,
+            dt
+        );
+
+        rig.leftLeg.knee.rotation.x = smooth(
+            rig.leftLeg.knee.rotation.x,
+            0,
+            5,
+            dt
+        );
+
+        rig.rightLeg.knee.rotation.x = smooth(
+            rig.rightLeg.knee.rotation.x,
+            0,
+            5,
+            dt
+        );
+
+        rig.leftLeg.boot.rotation.x = smooth(
+            rig.leftLeg.boot.rotation.x,
+            0,
+            5,
+            dt
+        );
+
+        rig.rightLeg.boot.rotation.x = smooth(
+            rig.rightLeg.boot.rotation.x,
+            0,
+            5,
+            dt
+        );
+
+        // Relax both arms alongside the body.
+        rig.leftArm.shoulder.rotation.set(
+            smooth(rig.leftArm.shoulder.rotation.x, 0, 5, dt),
+            smooth(rig.leftArm.shoulder.rotation.y, 0, 5, dt),
+            smooth(rig.leftArm.shoulder.rotation.z, -0.15, 5, dt)
+        );
+
+        rig.rightArm.shoulder.rotation.set(
+            smooth(rig.rightArm.shoulder.rotation.x, 0, 5, dt),
+            smooth(rig.rightArm.shoulder.rotation.y, 0, 5, dt),
+            smooth(rig.rightArm.shoulder.rotation.z, 0.15, 5, dt)
+        );
+
+        rig.leftArm.elbow.rotation.x = smooth(
+            rig.leftArm.elbow.rotation.x,
+            0,
+            5,
+            dt
+        );
+
+        rig.rightArm.elbow.rotation.x = smooth(
+            rig.rightArm.elbow.rotation.x,
+            0,
+            5,
+            dt
+        );
+
+        // Remove crouching and pitch offsets from the dead body.
+        rig.root.position.y = smooth(
+            rig.root.position.y,
+            0.15,
+            5,
+            dt
+        );
+
+        rig.upper.position.y = smooth(
+            rig.upper.position.y,
+            0,
+            5,
+            dt
+        );
+
+        rig.upper.rotation.x = smooth(
+            rig.upper.rotation.x,
+            0,
+            5,
+            dt
+        );
+
+        rig.upper.rotation.z = smooth(
+            rig.upper.rotation.z,
+            0,
+            5,
             dt
         );
     }
 
     updateWeapon(p, rig);
-
     updateBomb(p, rig);
 
     return rig;
 }
-
-// ============================================================
+    // ============================================================
 // PREVIEW
 // ============================================================
 
