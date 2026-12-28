@@ -3,99 +3,96 @@
 'use strict';
 
 // ============================================================
-// SALT FRONTIER — OPERATORS PRO
+// SALT FRONTIER — OPERATORS PRO v2
 // Three.js r128
-// Independent character rendering and animation module
+// Character models, equipment, weapons and animations
 // ============================================================
 
 if (typeof THREE === 'undefined') {
-    console.error('[OPERATORS PRO] Three.js is not loaded.');
+    console.error('[OPERATORS PRO] Three.js is missing.');
     return;
 }
 
 const PI = Math.PI;
 const TAU = PI * 2;
 
-const CONFIG = {
-    height: 1.8,
-    walkSpeed: 10.5,
-    crouchHeight: 0.68,
-    fallSpeed: 4.5,
-    pitchLimit: 1.15,
-    bombBlinkSpeed: 4,
-    detail: 12
-};
+const HEIGHT = 1.80;
 
 const cache = {
     materials: {},
-    textures: {},
-    weapons: {}
+    textures: {}
 };
 
 const rigs = new Map();
 
 let lastTime = performance.now();
 let bombTime = 0;
-let animationTime = 0;
 
 // ============================================================
 // MATERIALS
 // ============================================================
 
-function material(color, options = {}) {
-    return new THREE.MeshStandardMaterial({
-        color,
-        roughness: 0.85,
-        metalness: 0,
-        ...options
-    });
-}
-
-function getMaterial(name, color, options = {}) {
+function mat(name, color, options = {}) {
     if (!cache.materials[name]) {
-        cache.materials[name] = material(color, options);
+        cache.materials[name] = new THREE.MeshStandardMaterial({
+            color,
+            roughness: 0.85,
+            metalness: 0,
+            ...options
+        });
     }
+
     return cache.materials[name];
 }
 
-const MAT = {
-    amber: getMaterial('amber', 0x9a8752),
-    amberDark: getMaterial('amberDark', 0x4c4930),
-    amberLight: getMaterial('amberLight', 0xb5a477),
-    azure: getMaterial('azure', 0x263a50),
-    azureDark: getMaterial('azureDark', 0x151e2a),
-    azureLight: getMaterial('azureLight', 0x46576b),
-    black: getMaterial('black', 0x101519),
-    rubber: getMaterial('rubber', 0x171a1b),
-    steel: getMaterial('steel', 0x303a40, {
-        metalness: 0.8,
-        roughness: 0.32
+const M = {
+    black: mat('black', 0x111619),
+    rubber: mat('rubber', 0x181d20),
+
+    steel: mat('steel', 0x343e43, {
+        metalness: 0.78,
+        roughness: 0.34
     }),
-    darkSteel: getMaterial('darkSteel', 0x171d21, {
+
+    darkSteel: mat('darkSteel', 0x1b2429, {
+        metalness: 0.72,
+        roughness: 0.38
+    }),
+
+    amber: mat('amber', 0x948354),
+    amberDark: mat('amberDark', 0x4d5036),
+    amberLight: mat('amberLight', 0xb2a174),
+
+    azure: mat('azure', 0x26394d),
+    azureDark: mat('azureDark', 0x151e29),
+    azureLight: mat('azureLight', 0x53677c),
+
+    glove: mat('glove', 0x222a2c),
+
+    skin: mat('skin', 0x8b654c),
+
+    visor: mat('visor', 0x243c4a, {
         metalness: 0.65,
-        roughness: 0.4
-    }),
-    glass: getMaterial('glass', 0x263d4d, {
-        metalness: 0.4,
-        roughness: 0.12,
+        roughness: 0.16,
         transparent: true,
-        opacity: 0.48
+        opacity: 0.55
     }),
-    skin: getMaterial('skin', 0x8b654b),
-    glove: getMaterial('glove', 0x202729),
-    red: getMaterial('red', 0xff2020, {
-        emissive: 0x990000,
-        emissiveIntensity: 1.5
+
+    glass: mat('glass', 0x6b9eae, {
+        metalness: 0.5,
+        roughness: 0.1,
+        transparent: true,
+        opacity: 0.5
     }),
-    white: getMaterial('white', 0xd9dedb),
-    visor: getMaterial('visor', 0x101b25, {
-        metalness: 0.7,
-        roughness: 0.18
+
+    red: mat('red', 0xff1717, {
+        emissive: 0xff0000,
+        emissiveIntensity: 1
     })
 };
 
 // ============================================================
-// PROCEDURAL FABRIC TEXTURES
+// FABRIC TEXTURES
 // ============================================================
 
 function createFabricTexture(team) {
@@ -106,64 +103,75 @@ function createFabricTexture(team) {
     }
 
     const canvas = document.createElement('canvas');
+
     canvas.width = 512;
     canvas.height = 512;
 
     const ctx = canvas.getContext('2d');
 
     const colors = team === 0
-        ? ['#81764b', '#5f6040', '#a39768', '#424832']
-        : ['#26364a', '#192431', '#3b4652', '#111a24'];
+        ? ['#77734b', '#555b3c', '#a09262', '#3e4931']
+        : ['#27394d', '#172534', '#465365', '#101923'];
 
     ctx.fillStyle = colors[0];
     ctx.fillRect(0, 0, 512, 512);
 
-    // Camouflage patches
-    for (let i = 0; i < 520; i++) {
+    // Camouflage
+    for (let i = 0; i < 450; i++) {
         const x = Math.random() * 512;
         const y = Math.random() * 512;
-        const w = 8 + Math.random() * 38;
-        const h = 5 + Math.random() * 24;
 
         ctx.fillStyle = colors[
             Math.floor(Math.random() * colors.length)
         ];
 
         ctx.beginPath();
+
         ctx.ellipse(
-            x, y, w, h,
+            x,
+            y,
+            8 + Math.random() * 27,
+            4 + Math.random() * 15,
             Math.random() * TAU,
-            0, TAU
+            0,
+            TAU
         );
+
         ctx.fill();
     }
 
     // Fabric folds
-    for (let i = 0; i < 180; i++) {
+    for (let i = 0; i < 200; i++) {
         const x = Math.random() * 512;
         const y = Math.random() * 512;
 
         ctx.strokeStyle = Math.random() > 0.5
             ? 'rgba(255,255,255,0.055)'
-            : 'rgba(0,0,0,0.12)';
+            : 'rgba(0,0,0,0.13)';
 
-        ctx.lineWidth = 1 + Math.random() * 3;
+        ctx.lineWidth = 1 + Math.random() * 2;
 
         ctx.beginPath();
+
         ctx.moveTo(x, y);
+
         ctx.bezierCurveTo(
-            x + 15, y + 12,
-            x - 12, y + 32,
-            x + 8, y + 48
+            x + 15,
+            y + 15,
+            x - 10,
+            y + 30,
+            x + 10,
+            y + 50
         );
+
         ctx.stroke();
     }
 
     // Stitching
-    ctx.strokeStyle = 'rgba(20,20,20,0.35)';
+    ctx.strokeStyle = 'rgba(15,15,15,0.3)';
     ctx.lineWidth = 1;
 
-    for (let y = 15; y < 512; y += 38) {
+    for (let y = 0; y < 512; y += 42) {
         ctx.beginPath();
         ctx.moveTo(0, y);
         ctx.lineTo(512, y);
@@ -174,7 +182,6 @@ function createFabricTexture(team) {
 
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(1, 1);
     texture.anisotropy = 4;
 
     cache.textures[key] = texture;
@@ -182,18 +189,15 @@ function createFabricTexture(team) {
     return texture;
 }
 
-function fabricMaterial(team) {
-    const key = 'uniform_' + team;
+function cloth(team) {
+    const key = 'cloth_' + team;
 
     if (!cache.materials[key]) {
-        cache.materials[key] = material(
-            0xffffff,
-            {
-                map: createFabricTexture(team),
-                roughness: 1,
-                metalness: 0
-            }
-        );
+        cache.materials[key] = new THREE.MeshStandardMaterial({
+            map: createFabricTexture(team),
+            roughness: 1,
+            metalness: 0
+        });
     }
 
     return cache.materials[key];
@@ -203,66 +207,70 @@ function fabricMaterial(team) {
 // GEOMETRY HELPERS
 // ============================================================
 
-function addMesh(parent, geometry, mat, x, y, z) {
-    const mesh = new THREE.Mesh(geometry, mat);
+function mesh(parent, geometry, material, x, y, z) {
+    const object = new THREE.Mesh(geometry, material);
 
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    object.position.set(x, y, z);
 
-    parent.add(mesh);
+    object.castShadow = true;
+    object.receiveShadow = true;
 
-    return mesh;
+    parent.add(object);
+
+    return object;
 }
 
-function box(parent, x, y, z, w, h, d, mat) {
-    return addMesh(
+function box(parent, x, y, z, w, h, d, material) {
+    return mesh(
         parent,
         new THREE.BoxGeometry(w, h, d),
-        mat,
+        material,
         x, y, z
     );
 }
 
-function sphere(parent, x, y, z, sx, sy, sz, mat) {
-    const mesh = addMesh(
+function sphere(parent, x, y, z, sx, sy, sz, material) {
+    const object = mesh(
         parent,
-        new THREE.SphereGeometry(1, 14, 10),
-        mat,
+        new THREE.SphereGeometry(1, 16, 12),
+        material,
         x, y, z
     );
 
-    mesh.scale.set(sx, sy, sz);
+    object.scale.set(sx, sy, sz);
 
-    return mesh;
+    return object;
 }
 
-function cylinder(parent, x, y, z, r1, r2, height, mat) {
-    return addMesh(
+function cylinder(parent, x, y, z, r1, r2, h, material) {
+    return mesh(
         parent,
-        new THREE.CylinderGeometry(r1, r2, height, 12),
-        mat,
+        new THREE.CylinderGeometry(r1, r2, h, 14),
+        material,
         x, y, z
     );
 }
 
-function lathe(parent, points, mat, x, y, z, segments = 16) {
+function lathe(parent, points, material, x, y, z, segments = 20) {
     const geometry = new THREE.LatheGeometry(
-        points.map(p => new THREE.Vector2(p[0], p[1])),
+        points.map(point => new THREE.Vector2(
+            point[0],
+            point[1]
+        )),
         segments
     );
 
-    return addMesh(parent, geometry, mat, x, y, z);
+    return mesh(parent, geometry, material, x, y, z);
 }
 
-function extruded(parent, points, depth, mat, x, y, z) {
+function extrude(parent, points, depth, material, x, y, z) {
     const shape = new THREE.Shape();
 
-    points.forEach((p, i) => {
-        if (i === 0) {
-            shape.moveTo(p[0], p[1]);
+    points.forEach((point, index) => {
+        if (index === 0) {
+            shape.moveTo(point[0], point[1]);
         } else {
-            shape.lineTo(p[0], p[1]);
+            shape.lineTo(point[0], point[1]);
         }
     });
 
@@ -271,353 +279,339 @@ function extruded(parent, points, depth, mat, x, y, z) {
     const geometry = new THREE.ExtrudeGeometry(shape, {
         depth,
         bevelEnabled: true,
-        bevelThickness: 0.025,
-        bevelSize: 0.018,
+        bevelThickness: 0.012,
+        bevelSize: 0.009,
         bevelSegments: 2,
         curveSegments: 5
     });
 
-    geometry.translate(-depth / 2, 0, -depth / 2);
+    geometry.translate(-depth / 2, 0, 0);
 
-    return addMesh(parent, geometry, mat, x, y, z);
+    return mesh(parent, geometry, material, x, y, z);
 }
 
 // ============================================================
-// BODY PROFILES
+// TORSO — ATHLETIC V SHAPE
 // ============================================================
 
-function makeTorso(parent, team, heavy) {
-    const cloth = fabricMaterial(team);
-
-    const points = heavy
-        ? [
-            [0.18, -0.34],
-            [0.22, -0.25],
-            [0.25, -0.12],
-            [0.27, 0.05],
-            [0.25, 0.23],
-            [0.20, 0.36],
-            [0.12, 0.42],
-            [0, 0.44]
-        ]
-        : [
-            [0.15, -0.34],
-            [0.19, -0.24],
-            [0.22, -0.08],
-            [0.24, 0.10],
-            [0.21, 0.26],
-            [0.16, 0.37],
-            [0.09, 0.41],
-            [0, 0.42]
-        ];
+function buildTorso(parent, team) {
+    const body = cloth(team);
 
     const torso = lathe(
         parent,
-        points,
-        cloth,
-        0, 1.13, 0,
-        20
+        [
+            [0.075, -0.40],
+            [0.105, -0.34],
+            [0.13, -0.25],
+            [0.15, -0.12],
+            [0.19, 0.08],
+            [0.185, 0.21],
+            [0.16, 0.31],
+            [0.105, 0.39],
+            [0, 0.41]
+        ],
+        body,
+        0,
+        1.20,
+        0,
+        24
     );
 
-    torso.scale.set(1, 1, 0.72);
+    torso.scale.z = 0.65;
 
     return torso;
 }
 
-function makeNeck(parent, team) {
-    const neck = lathe(
+// ============================================================
+// NECK
+// ============================================================
+
+function buildNeck(parent, team) {
+    return lathe(
         parent,
         [
-            [0.07, -0.10],
-            [0.085, -0.04],
-            [0.085, 0.04],
-            [0.065, 0.10],
-            [0, 0.12]
+            [0.045, -0.08],
+            [0.055, -0.03],
+            [0.055, 0.05],
+            [0.045, 0.09],
+            [0, 0.10]
         ],
-        team === 0 ? MAT.amberDark : MAT.azureDark,
-        0, 1.57, 0,
-        14
+        team === 0 ? M.amberDark : M.azureDark,
+        0,
+        1.585,
+        0,
+        16
     );
-
-    return neck;
 }
 
 // ============================================================
-// ARMOR AND EQUIPMENT
+// ARMOR
 // ============================================================
 
-function makeVest(parent, team, heavy) {
-    const base = team === 0 ? MAT.amberDark : MAT.azureDark;
-    const plate = team === 0 ? MAT.amberLight : MAT.azureLight;
+function buildArmor(parent, team) {
+    const base = team === 0 ? M.amberDark : M.azureDark;
 
-    const width = heavy ? 0.49 : 0.41;
-    const height = heavy ? 0.56 : 0.48;
+    const plate = team === 0 ? M.amberLight : M.azureLight;
 
-    extruded(
+    // Close-fitting vest
+    extrude(
         parent,
         [
-            [-width / 2, 0],
-            [width / 2, 0],
-            [width / 2 - 0.035, height],
-            [-width / 2 + 0.035, height]
+            [-0.16, 0],
+            [0.16, 0],
+            [0.185, 0.28],
+            [0.17, 0.39],
+            [-0.17, 0.39],
+            [-0.185, 0.28]
         ],
-        0.19,
+        0.10,
         base,
-        0, 1.13, -0.005
+        0,
+        1.055,
+        -0.015
     );
 
-    // Front ballistic plate
-    extruded(
+    // Front armor plate
+    extrude(
         parent,
         [
-            [-0.15, 0],
-            [0.15, 0],
-            [0.17, 0.32],
-            [-0.17, 0.32]
+            [-0.135, 0],
+            [0.135, 0],
+            [0.15, 0.26],
+            [-0.15, 0.26]
         ],
-        0.035,
+        0.025,
         plate,
-        0, 1.13, -0.12
+        0,
+        1.12,
+        -0.075
     );
-
-    // Chest straps
-    for (let i = -1; i <= 1; i++) {
-        box(
-            parent,
-            i * 0.12,
-            1.22,
-            -0.15,
-            0.035,
-            0.48,
-            0.025,
-            MAT.rubber
-        );
-    }
-
-    // Front magazine pouches
-    for (let i = -1; i <= 1; i++) {
-        const x = i * 0.115;
-
-        extruded(
-            parent,
-            [
-                [-0.045, 0],
-                [0.045, 0],
-                [0.045, 0.12],
-                [-0.045, 0.12]
-            ],
-            0.045,
-            base,
-            x, 1.12, -0.17
-        );
-
-        box(
-            parent,
-            x,
-            1.225,
-            -0.2,
-            0.035,
-            0.012,
-            0.018,
-            plate
-        );
-    }
-
-    // Side pouches
-    for (const side of [-1, 1]) {
-        box(
-            parent,
-            side * (width / 2 + 0.025),
-            1.10,
-            0,
-            0.12,
-            0.23,
-            0.17,
-            base
-        );
-
-        box(
-            parent,
-            side * (width / 2 + 0.025),
-            1.23,
-            -0.01,
-            0.11,
-            0.018,
-            0.16,
-            plate
-        );
-    }
 
     // Shoulder straps
     for (const side of [-1, 1]) {
         const strap = box(
             parent,
-            side * 0.17,
-            1.43,
-            -0.01,
-            0.09,
-            0.29,
-            0.17,
+            side * 0.13,
+            1.44,
+            -0.035,
+            0.065,
+            0.28,
+            0.10,
             base
         );
 
-        strap.rotation.z = side * -0.18;
+        strap.rotation.z = side * -0.15;
     }
 
-    if (heavy) {
-        // Extra chest armor
+    // Chest pouches
+    for (let i = -1; i <= 1; i++) {
+        const x = i * 0.09;
+
+        extrude(
+            parent,
+            [
+                [-0.035, 0],
+                [0.035, 0],
+                [0.035, 0.095],
+                [-0.035, 0.095]
+            ],
+            0.025,
+            base,
+            x,
+            1.12,
+            -0.105
+        );
+
         box(
             parent,
-            0,
-            1.31,
-            -0.19,
-            0.27,
-            0.10,
-            0.025,
-            MAT.darkSteel
-        );
-
-        sphere(
-            parent,
-            0,
-            1.06,
-            -0.15,
-            0.19,
-            0.11,
+            x,
+            1.215,
+            -0.125,
             0.035,
-            MAT.steel
+            0.009,
+            0.012,
+            plate
         );
     }
+
+    // Side equipment
+    for (const side of [-1, 1]) {
+        box(
+            parent,
+            side * 0.18,
+            1.12,
+            0,
+            0.055,
+            0.15,
+            0.11,
+            base
+        );
+
+        box(
+            parent,
+            side * 0.18,
+            1.20,
+            -0.005,
+            0.05,
+            0.012,
+            0.10,
+            plate
+        );
+    }
+
+    // Belt
+    cylinder(
+        parent,
+        0,
+        1.025,
+        0,
+        0.145,
+        0.145,
+        0.045,
+        M.black
+    );
+
+    box(
+        parent,
+        0,
+        1.025,
+        -0.105,
+        0.07,
+        0.045,
+        0.025,
+        M.steel
+    );
 }
 
 // ============================================================
-// HEAD AND HELMETS
+// HEAD — 1.62 TO 1.82
 // ============================================================
 
-function makeHead(parent, team) {
-    const dark = team === 0 ? MAT.amberDark : MAT.azureDark;
+function buildHead(parent, team) {
+    const dark = team === 0 ? M.amberDark : M.azureDark;
 
-    lathe(
-        parent,
-        [
-            [0.055, -0.12],
-            [0.085, -0.08],
-            [0.105, 0],
-            [0.11, 0.10],
-            [0.09, 0.17],
-            [0.05, 0.20],
-            [0, 0.21]
-        ],
-        dark,
-        0, 1.77, 0,
-        20
-    );
-
-    // Face covering / balaclava
+    // Head radius approximately 0.095
     sphere(
         parent,
         0,
         1.72,
-        -0.045,
+        0,
         0.095,
-        0.13,
+        0.105,
+        0.085,
+        dark
+    );
+
+    // Balaclava lower section
+    sphere(
+        parent,
+        0,
+        1.675,
+        -0.025,
+        0.082,
+        0.075,
         0.075,
         dark
     );
 
-    // Eye opening
+    // Eye area
     box(
         parent,
         0,
-        1.80,
-        -0.115,
-        0.15,
-        0.035,
-        0.015,
-        MAT.black
+        1.735,
+        -0.079,
+        0.14,
+        0.028,
+        0.012,
+        M.black
     );
 
+    // Eyes
+    for (const side of [-1, 1]) {
+        sphere(
+            parent,
+            side * 0.035,
+            1.735,
+            -0.087,
+            0.012,
+            0.009,
+            0.008,
+            M.skin
+        );
+    }
+
     if (team === 0) {
-        // Amber light helmet
+        // Light helmet
         lathe(
             parent,
             [
-                [0.02, 0],
-                [0.11, 0],
-                [0.15, 0.045],
-                [0.13, 0.13],
-                [0.08, 0.17],
-                [0, 0.18]
+                [0.015, 0],
+                [0.065, 0],
+                [0.09, 0.035],
+                [0.088, 0.075],
+                [0.06, 0.105],
+                [0, 0.11]
             ],
-            MAT.amber,
-            0, 1.91, 0,
+            M.amber,
+            0,
+            1.79,
+            0,
             20
         );
 
-        // Helmet brim
+        // Brim
         box(
             parent,
             0,
-            1.92,
-            -0.025,
-            0.30,
-            0.025,
-            0.24,
-            MAT.amberDark
+            1.82,
+            -0.035,
+            0.19,
+            0.012,
+            0.15,
+            M.amberDark
         );
 
-        // Headphones
+        // Ear protection
         for (const side of [-1, 1]) {
             sphere(
                 parent,
-                side * 0.125,
-                1.81,
+                side * 0.094,
+                1.735,
                 0,
-                0.055,
-                0.07,
-                0.065,
-                MAT.rubber
+                0.025,
+                0.035,
+                0.035,
+                M.black
             );
 
-            cylinder(
+            sphere(
                 parent,
-                side * 0.135,
-                1.81,
+                side * 0.10,
+                1.735,
                 -0.01,
-                0.018,
-                0.018,
-                0.04,
-                MAT.steel
+                0.016,
+                0.021,
+                0.021,
+                M.steel
             );
         }
 
-        // Microphone
-        cylinder(
-            parent,
-            -0.11,
-            1.72,
-            -0.08,
-            0.008,
-            0.008,
-            0.12,
-            MAT.black
-        ).rotation.z = 0.8;
-
     } else {
-        // Heavy tactical helmet
+        // Compact heavy helmet
         lathe(
             parent,
             [
-                [0.01, 0],
-                [0.12, 0],
-                [0.155, 0.06],
-                [0.15, 0.15],
-                [0.11, 0.20],
-                [0.055, 0.23],
-                [0, 0.24]
+                [0.015, 0],
+                [0.07, 0],
+                [0.095, 0.035],
+                [0.09, 0.075],
+                [0.06, 0.11],
+                [0, 0.12]
             ],
-            MAT.azureDark,
-            0, 1.90, 0,
+            M.azureDark,
+            0,
+            1.79,
+            0,
             20
         );
 
@@ -625,99 +619,110 @@ function makeHead(parent, team) {
         for (const side of [-1, 1]) {
             box(
                 parent,
-                side * 0.135,
-                1.92,
+                side * 0.085,
+                1.825,
                 0,
-                0.045,
-                0.13,
-                0.17,
-                MAT.steel
+                0.025,
+                0.09,
+                0.09,
+                M.steel
             );
 
             sphere(
                 parent,
-                side * 0.15,
-                1.82,
+                side * 0.10,
+                1.735,
                 0,
-                0.055,
-                0.07,
-                0.065,
-                MAT.darkSteel
+                0.022,
+                0.033,
+                0.032,
+                M.darkSteel
             );
         }
 
-        // Protective visor
-        const visor = box(
+        // Protective goggles
+        const goggles = box(
             parent,
             0,
-            1.82,
-            -0.105,
-            0.22,
-            0.09,
-            0.025,
-            MAT.visor
+            1.735,
+            -0.087,
+            0.17,
+            0.047,
+            0.018,
+            M.visor
         );
 
-        visor.rotation.x = -0.10;
+        goggles.rotation.x = -0.05;
 
         box(
             parent,
             0,
-            1.76,
-            -0.11,
-            0.19,
-            0.035,
-            0.025,
-            MAT.glass
+            1.735,
+            -0.10,
+            0.135,
+            0.027,
+            0.008,
+            M.glass
         );
     }
 }
 
 // ============================================================
-// LEGS
+// LEGS — 0.00 TO 0.92
 // ============================================================
 
-function makeLeg(parent, team, side, heavy) {
-    const cloth = fabricMaterial(team);
-    const x = side * 0.115;
+function buildLeg(parent, team, side) {
+    const uniform = cloth(team);
 
     const hip = new THREE.Group();
-    hip.position.set(x, 0.88, 0);
+
+    hip.position.set(
+        side * 0.105,
+        0.91,
+        0
+    );
 
     parent.add(hip);
 
-    // Anatomical thigh
+    // Thigh: 0.085 at top, 0.062 at knee
     lathe(
         hip,
         [
-            [0.07, -0.42],
-            [0.10, -0.33],
-            [0.12, -0.20],
-            [0.13, -0.06],
-            [0.11, 0.08],
-            [0.08, 0.13],
-            [0, 0.14]
+            [0.045, -0.46],
+            [0.055, -0.39],
+            [0.062, -0.25],
+            [0.072, -0.10],
+            [0.085, 0.025],
+            [0.075, 0.08],
+            [0, 0.09]
         ],
-        cloth,
-        0, 0, 0,
-        16
+        uniform,
+        0,
+        -0.02,
+        0,
+        18
     );
 
     // Hip joint
     sphere(
         hip,
         0,
-        0.07,
+        0.025,
         0,
-        0.115,
-        0.12,
-        0.12,
-        cloth
+        0.078,
+        0.08,
+        0.072,
+        uniform
     );
 
-    // Knee pivot
+    // Knee
     const knee = new THREE.Group();
-    knee.position.set(0, -0.36, 0);
+
+    knee.position.set(
+        0,
+        -0.43,
+        0
+    );
 
     hip.add(knee);
 
@@ -725,148 +730,199 @@ function makeLeg(parent, team, side, heavy) {
         knee,
         0,
         0,
-        -0.015,
-        0.095,
-        0.09,
-        0.10,
-        MAT.amberDark
+        0,
+        0.063,
+        0.065,
+        0.06,
+        uniform
     );
 
-    // Shin
+    // Shin: 0.06 to 0.045
     lathe(
         knee,
         [
-            [0.055, -0.42],
-            [0.07, -0.34],
-            [0.08, -0.18],
-            [0.09, -0.06],
-            [0.075, 0.05],
+            [0.045, -0.43],
+            [0.048, -0.34],
+            [0.052, -0.21],
+            [0.06, -0.09],
+            [0.062, 0.02],
+            [0.045, 0.06],
             [0, 0.07]
         ],
-        cloth,
-        0, -0.02, 0,
-        16
+        uniform,
+        0,
+        -0.025,
+        0,
+        18
     );
 
-    // Knee pad
-    extruded(
+    // Compact knee pad
+    extrude(
         knee,
         [
-            [-0.075, -0.06],
-            [0.075, -0.06],
-            [0.065, 0.06],
-            [-0.065, 0.06]
+            [-0.052, -0.035],
+            [0.052, -0.035],
+            [0.052, 0.035],
+            [-0.052, 0.035]
         ],
-        0.035,
-        heavy ? MAT.darkSteel : MAT.rubber,
-        0, 0, -0.105
+        0.025,
+        M.rubber,
+        0,
+        0,
+        -0.058
     );
 
-    // Boot
+    // Ankle
+    sphere(
+        knee,
+        0,
+        -0.385,
+        0,
+        0.043,
+        0.055,
+        0.045,
+        uniform
+    );
+
+    // Tactical boot
     const boot = new THREE.Group();
-    boot.position.set(0, -0.40, -0.015);
+
+    boot.position.set(
+        0,
+        -0.415,
+        -0.015
+    );
 
     knee.add(boot);
 
-    extruded(
+    lathe(
         boot,
         [
-            [-0.09, -0.06],
-            [0.09, -0.06],
-            [0.095, 0.07],
-            [0.065, 0.13],
-            [-0.065, 0.13],
-            [-0.095, 0.07]
+            [0.035, -0.075],
+            [0.045, -0.035],
+            [0.052, 0.015],
+            [0.047, 0.085],
+            [0.038, 0.12],
+            [0, 0.125]
         ],
-        0.20,
-        MAT.black,
-        0, 0, 0
+        M.black,
+        0,
+        0,
+        0,
+        14
     );
 
-    // Boot sole
+    // Short boot toe
+    sphere(
+        boot,
+        0,
+        -0.035,
+        -0.065,
+        0.052,
+        0.035,
+        0.075,
+        M.black
+    );
+
+    // Sole
     box(
         boot,
         0,
-        -0.055,
-        -0.02,
-        0.20,
-        0.035,
-        0.25,
-        MAT.rubber
+        -0.075,
+        -0.035,
+        0.11,
+        0.018,
+        0.19,
+        M.rubber
     );
 
-    // Boot laces
+    // Laces
     for (let i = 0; i < 4; i++) {
         box(
             boot,
             0,
-            0.015 + i * 0.022,
-            -0.112,
-            0.10,
+            0.025 + i * 0.018,
+            -0.066,
+            0.055,
+            0.006,
             0.009,
-            0.012,
-            MAT.steel
+            M.steel
         );
     }
 
-    return { hip, knee, boot };
+    return {
+        hip,
+        knee,
+        boot
+    };
 }
 
 // ============================================================
-// ARMS
+// ARMS — CORRECT ATHLETIC PROPORTIONS
 // ============================================================
 
-function makeArm(parent, team, side, heavy) {
-    const cloth = fabricMaterial(team);
+function buildArm(parent, team, side) {
+    const uniform = cloth(team);
 
     const shoulder = new THREE.Group();
 
-    shoulder.position.set(side * 0.23, 1.42, 0);
+    shoulder.position.set(
+        side * 0.21,
+        1.42,
+        0
+    );
 
     parent.add(shoulder);
 
+    // Shoulder cap
     sphere(
         shoulder,
         0,
         0,
         0,
-        0.125,
-        0.13,
-        0.13,
-        cloth
+        0.062,
+        0.075,
+        0.065,
+        uniform
     );
 
     // Upper arm
     lathe(
         shoulder,
         [
-            [0.055, -0.34],
-            [0.075, -0.26],
-            [0.09, -0.12],
-            [0.10, 0],
-            [0.085, 0.09],
-            [0, 0.11]
+            [0.038, -0.35],
+            [0.048, -0.27],
+            [0.055, -0.15],
+            [0.062, -0.04],
+            [0.055, 0.045],
+            [0, 0.06]
         ],
-        cloth,
-        0, -0.16, 0,
-        14
+        uniform,
+        0,
+        -0.14,
+        0,
+        16
     );
 
-    // Elbow joint
+    // Elbow
     sphere(
         shoulder,
         0,
-        -0.36,
+        -0.34,
         0,
-        0.075,
-        0.08,
-        0.075,
-        cloth
+        0.045,
+        0.047,
+        0.044,
+        uniform
     );
 
     const elbow = new THREE.Group();
 
-    elbow.position.set(0, -0.36, 0);
+    elbow.position.set(
+        0,
+        -0.34,
+        0
+    );
 
     shoulder.add(elbow);
 
@@ -874,16 +930,18 @@ function makeArm(parent, team, side, heavy) {
     lathe(
         elbow,
         [
-            [0.045, -0.34],
-            [0.065, -0.25],
-            [0.075, -0.12],
-            [0.075, -0.03],
-            [0.055, 0.04],
-            [0, 0.06]
+            [0.038, -0.32],
+            [0.041, -0.24],
+            [0.047, -0.13],
+            [0.052, -0.04],
+            [0.043, 0.035],
+            [0, 0.045]
         ],
-        cloth,
-        0, -0.12, 0,
-        14
+        uniform,
+        0,
+        -0.12,
+        0,
+        16
     );
 
     // Wrist
@@ -891,17 +949,21 @@ function makeArm(parent, team, side, heavy) {
         elbow,
         0,
         -0.30,
-        -0.015,
-        0.055,
-        0.055,
-        0.055,
-        MAT.glove
+        -0.005,
+        0.038,
+        0.038,
+        0.036,
+        M.glove
     );
 
-    // Gloved hand
+    // Hand
     const hand = new THREE.Group();
 
-    hand.position.set(0, -0.35, -0.035);
+    hand.position.set(
+        0,
+        -0.34,
+        -0.025
+    );
 
     elbow.add(hand);
 
@@ -909,51 +971,51 @@ function makeArm(parent, team, side, heavy) {
         hand,
         0,
         0,
-        -0.035,
-        0.075,
-        0.065,
-        0.09,
-        MAT.glove
+        -0.015,
+        0.045,
+        0.045,
+        0.055,
+        M.glove
     );
 
-    // Fingers
+    // Four fingers
     for (let i = 0; i < 4; i++) {
-        const fx = (i - 1.5) * 0.032;
+        const x = (i - 1.5) * 0.019;
 
-        cylinder(
+        sphere(
             hand,
-            fx,
-            -0.055,
-            -0.09,
-            0.014,
+            x,
+            -0.036,
+            -0.05,
+            0.011,
+            0.025,
             0.013,
-            0.065,
-            MAT.glove
-        ).rotation.x = 1.1;
+            M.glove
+        );
     }
 
     // Thumb
     sphere(
         hand,
-        side * -0.065,
-        -0.005,
-        -0.07,
-        0.027,
-        0.025,
-        0.055,
-        MAT.glove
+        side * -0.04,
+        0.005,
+        -0.045,
+        0.018,
+        0.017,
+        0.035,
+        M.glove
     );
 
-    // Wrist protection
+    // Wrist guard
     cylinder(
         elbow,
         0,
-        -0.28,
+        -0.29,
         0,
-        0.062,
-        0.062,
-        0.055,
-        MAT.rubber
+        0.041,
+        0.041,
+        0.035,
+        M.rubber
     );
 
     return {
@@ -964,43 +1026,44 @@ function makeArm(parent, team, side, heavy) {
 }
 
 // ============================================================
-// WEAPON VISUALS
+// WEAPON MODEL
 // ============================================================
-
-function weaponMaterial(color, metalness = 0.55) {
-    return material(color, {
-        metalness,
-        roughness: 0.4
-    });
-}
 
 function createWeapon(id, team) {
     const root = new THREE.Group();
 
-    const steel = weaponMaterial(0x252d32, 0.85);
-    const black = weaponMaterial(0x111719, 0.35);
-    const accent = team === 0 ? MAT.amberLight : MAT.azureLight;
-    const wood = weaponMaterial(0x59412b, 0.1);
+    const steel = M.steel;
+    const black = M.black;
+
+    const accent = team === 0
+        ? M.amberLight
+        : M.azureLight;
+
+    const wood = mat(
+        'weaponWood',
+        0x59412d,
+        { roughness: 0.65 }
+    );
+
+    // All long weapons point along -Z.
 
     if (id === 0) {
         // Decorative karambit
-        const blade = new THREE.Group();
-
-        root.add(blade);
-
-        extruded(
-            blade,
+        extrude(
+            root,
             [
                 [0, 0],
-                [0.10, 0.02],
-                [0.20, 0.12],
-                [0.18, 0.19],
-                [0.10, 0.14],
-                [0.04, 0.08]
+                [0.06, 0.02],
+                [0.12, 0.09],
+                [0.09, 0.15],
+                [0.025, 0.10],
+                [-0.015, 0.04]
             ],
-            0.025,
+            0.012,
             steel,
-            0, 0, 0
+            0,
+            0,
+            0
         );
 
         cylinder(
@@ -1008,93 +1071,144 @@ function createWeapon(id, team) {
             0,
             -0.09,
             0,
-            0.035,
-            0.035,
-            0.17,
-            black
-        );
-
-        sphere(
-            root,
-            0,
-            -0.18,
-            0,
-            0.05,
-            0.05,
-            0.035,
-            steel
-        );
-
-    } else if (id === 1 || id === 2) {
-        // Compact pistol silhouette
-        const size = id === 2 ? 1.15 : 1;
-
-        box(root, 0, 0, 0, 0.11 * size, 0.10 * size, 0.30 * size, steel);
-
-        box(root, 0, -0.105 * size, 0.025, 0.085 * size, 0.20 * size, 0.12 * size, black);
-
-        cylinder(
-            root,
-            0,
-            0,
-            -0.19 * size,
-            0.018,
-            0.018,
-            0.13 * size,
-            steel
-        );
-
-        box(root, 0, 0.065, 0, 0.10, 0.018, 0.27, black);
-
-        box(root, 0, -0.20 * size, 0.025, 0.095, 0.025, 0.13, black);
-
-        box(root, 0.055, 0.025, 0, 0.012, 0.035, 0.09, accent);
-
-    } else {
-        // Long gun silhouette
-        const length = id === 6 ? 0.92 : id === 4 ? 0.66 : 0.75;
-
-        box(
-            root,
-            0,
-            0,
-            -length * 0.25,
-            0.12,
-            0.11,
-            length * 0.72,
-            steel
-        );
-
-        box(
-            root,
-            0,
-            -0.10,
-            -length * 0.12,
-            0.09,
-            0.18,
+            0.025,
+            0.025,
             0.13,
             black
         );
 
-        cylinder(
-            root,
-            0,
-            0,
-            -length * 0.78,
-            0.025,
-            0.025,
-            length * 0.55,
-            steel
-        );
+    } else if (id === 1 || id === 2) {
+        const scale = id === 2 ? 1.12 : 1;
 
+        // Slide
         box(
             root,
             0,
-            -0.14,
-            -length * 0.25,
+            0,
+            -0.045,
+            0.075 * scale,
+            0.055 * scale,
+            0.19 * scale,
+            steel
+        );
+
+        // Barrel
+        cylinder(
+            root,
+            0,
+            0.005,
+            -0.15 * scale,
+            0.012,
+            0.012,
+            0.10 * scale,
+            black
+        );
+
+        // Grip
+        box(
+            root,
+            0,
+            -0.075 * scale,
+            0.015,
+            0.055 * scale,
+            0.12 * scale,
+            0.065 * scale,
+            black
+        );
+
+        // Trigger guard
+        const trigger = new THREE.TorusGeometry(
+            0.023,
+            0.004,
+            8,
+            14,
+            PI
+        );
+
+        const guard = mesh(
+            root,
+            trigger,
+            steel,
+            0,
+            -0.045,
+            -0.015
+        );
+
+        guard.rotation.x = PI / 2;
+
+        // Rear and front sights
+        box(root, 0, 0.035, 0.035, 0.035, 0.015, 0.02, black);
+        box(root, 0, 0.035, -0.14, 0.025, 0.015, 0.02, black);
+
+        box(
+            root,
+            0.04,
+            -0.015,
+            0,
+            0.009,
+            0.03,
+            0.065,
+            accent
+        );
+
+    } else {
+        // Rifle receiver
+        box(
+            root,
+            0,
+            0,
+            -0.10,
+            0.095,
+            0.085,
+            0.30,
+            steel
+        );
+
+        // Barrel
+        cylinder(
+            root,
+            0,
+            0.005,
+            -0.39,
+            0.018,
+            0.018,
+            0.34,
+            steel
+        );
+
+        // Muzzle
+        cylinder(
+            root,
+            0,
+            0.005,
+            -0.57,
+            0.023,
+            0.023,
+            0.06,
+            black
+        );
+
+        // Stock
+        box(
+            root,
+            0,
+            -0.005,
+            0.13,
+            0.085,
+            0.09,
+            0.19,
+            id === 5 ? wood : black
+        );
+
+        // Pistol grip
+        box(
+            root,
+            0,
+            -0.10,
+            0.005,
+            0.055,
+            0.15,
             0.075,
-            0.20,
-            0.10,
             black
         );
 
@@ -1102,110 +1216,165 @@ function createWeapon(id, team) {
         const magazine = box(
             root,
             0,
-            -0.18,
-            -length * 0.18,
-            0.07,
-            0.22,
-            0.10,
+            -0.13,
+            -0.10,
+            0.06,
+            0.18,
+            0.09,
             black
         );
 
         if (id === 5) {
-            // Curved magazine visual
             magazine.rotation.x = -0.22;
-            magazine.scale.y = 1.2;
-            magazine.material = wood;
         }
 
-        if (id === 3) {
-            // Submachine gun and reflex sight
-            box(root, 0, 0.105, -0.06, 0.10, 0.06, 0.13, black);
+        // Handguard
+        box(
+            root,
+            0,
+            0,
+            -0.29,
+            0.09,
+            0.07,
+            0.20,
+            black
+        );
 
-            box(root, 0, 0.15, -0.06, 0.075, 0.055, 0.025, MAT.glass);
+        // Top rail
+        box(
+            root,
+            0,
+            0.055,
+            -0.20,
+            0.035,
+            0.012,
+            0.30,
+            steel
+        );
+
+        for (let i = 0; i < 7; i++) {
+            box(
+                root,
+                0,
+                0.066,
+                -0.07 - i * 0.038,
+                0.04,
+                0.009,
+                0.012,
+                black
+            );
+        }
+
+        // Submachine gun reflex sight
+        if (id === 3) {
+            box(
+                root,
+                0,
+                0.115,
+                -0.10,
+                0.07,
+                0.055,
+                0.09,
+                black
+            );
+
+            box(
+                root,
+                0,
+                0.12,
+                -0.10,
+                0.05,
+                0.035,
+                0.012,
+                M.glass
+            );
 
             sphere(
                 root,
                 0,
-                0.15,
-                -0.075,
-                0.012,
-                0.012,
-                0.012,
-                MAT.red
+                0.12,
+                -0.11,
+                0.008,
+                0.008,
+                0.008,
+                M.red
             );
         }
 
+        // Shotgun pump
         if (id === 4) {
-            // Shotgun details
-            for (let i = 0; i < 4; i++) {
-                cylinder(
-                    root,
-                    0,
-                    -0.085,
-                    -0.12 - i * 0.09,
-                    0.012,
-                    0.012,
-                    0.018,
-                    steel
-                );
-            }
-        }
-
-        if (id === 6) {
-            // Sniper optic
             cylinder(
                 root,
                 0,
-                0.105,
-                -0.16,
-                0.055,
-                0.055,
-                0.25,
+                -0.075,
+                -0.30,
+                0.027,
+                0.027,
+                0.15,
+                wood
+            );
+        }
+
+        // AK-style curved magazine visual
+        if (id === 5) {
+            magazine.scale.set(1, 1.1, 1.1);
+            magazine.material = black;
+        }
+
+        // Sniper scope
+        if (id === 6) {
+            cylinder(
+                root,
+                0,
+                0.115,
+                -0.12,
+                0.045,
+                0.045,
+                0.24,
                 black
             );
 
             cylinder(
                 root,
                 0,
-                0.105,
-                -0.16,
-                0.038,
-                0.038,
-                0.255,
-                MAT.glass
+                0.115,
+                -0.12,
+                0.032,
+                0.032,
+                0.245,
+                M.glass
             );
 
-            // Bipod silhouette
             for (const side of [-1, 1]) {
-                const leg = cylinder(
+                const bipod = cylinder(
                     root,
-                    side * 0.07,
-                    -0.19,
+                    side * 0.035,
+                    -0.105,
                     -0.40,
-                    0.008,
-                    0.008,
-                    0.22,
+                    0.006,
+                    0.006,
+                    0.18,
                     steel
                 );
 
-                leg.rotation.z = side * 0.3;
+                bipod.rotation.z = side * 0.22;
             }
         }
 
-        // Team-colored small detail
+        // Small team detail
         box(
             root,
-            0.065,
+            0.052,
             0.015,
-            -0.04,
-            0.018,
-            0.045,
-            0.10,
+            -0.10,
+            0.012,
+            0.025,
+            0.06,
             accent
         );
     }
 
-    root.scale.setScalar(id === 0 ? 0.8 : 0.75);
+    root.scale.setScalar(id === 0 ? 0.85 : 0.78);
 
     return root;
 }
@@ -1214,10 +1383,14 @@ function createWeapon(id, team) {
 // BOMB BACKPACK
 // ============================================================
 
-function createBomb(parent) {
+function buildBomb(parent) {
     const root = new THREE.Group();
 
-    root.position.set(0, 1.15, 0.23);
+    root.position.set(
+        0,
+        1.20,
+        0.13
+    );
 
     parent.add(root);
 
@@ -1226,71 +1399,72 @@ function createBomb(parent) {
         0,
         0,
         0,
-        0.31,
-        0.39,
-        0.15,
-        MAT.black
+        0.23,
+        0.30,
+        0.12,
+        M.black
     );
 
     box(
         root,
         0,
-        0.02,
-        0.09,
-        0.25,
-        0.30,
-        0.035,
-        MAT.darkSteel
+        0,
+        -0.065,
+        0.19,
+        0.24,
+        0.025,
+        M.darkSteel
     );
 
-    // Carry straps
+    // Straps
     for (const side of [-1, 1]) {
         box(
             root,
-            side * 0.18,
-            0.03,
-            -0.015,
-            0.045,
-            0.38,
-            0.06,
-            MAT.rubber
+            side * 0.14,
+            0,
+            0,
+            0.035,
+            0.32,
+            0.04,
+            M.rubber
         );
     }
 
-    // Device display
+    // Display
     box(
         root,
         0,
+        0.065,
+        -0.09,
         0.10,
-        0.12,
-        0.12,
-        0.075,
+        0.06,
         0.012,
-        MAT.steel
+        M.steel
     );
 
+    // Red indicator
     const led = sphere(
         root,
-        0.045,
-        0.10,
-        0.145,
-        0.018,
-        0.018,
+        0.035,
+        0.065,
+        -0.105,
         0.012,
-        MAT.red
+        0.012,
+        0.012,
+        M.red
     );
 
     // Cables
     for (let i = 0; i < 3; i++) {
         cylinder(
             root,
-            -0.065 + i * 0.065,
-            -0.13,
-            0.11,
-            0.008,
-            0.008,
-            0.12,
-            i === 1 ? MAT.red : MAT.steel
+            -0.05 + i * 0.05,
+            -0.105,
+            -0.085,
+            0.005,
+            0.005,
+            0.08,
+            i === 1 ? M.red : M.steel
         );
     }
 
@@ -1301,107 +1475,121 @@ function createBomb(parent) {
 }
 
 // ============================================================
-// OPERATOR RIG
+// RIG BUILDER
 // ============================================================
 
 function buildOperator(p, preview = false) {
     if (!p || !p.mesh) return null;
 
-    const old = rigs.get(p);
+    const previous = rigs.get(p);
 
-    if (old && old.root && old.root.parent) {
-        old.root.parent.remove(old.root);
+    if (previous && previous.root && previous.root.parent) {
+        previous.root.parent.remove(previous.root);
     }
+
+    const team = p.team === 1 ? 1 : 0;
 
     const root = new THREE.Group();
 
     root.name = 'OperatorsProRoot';
 
-    // Preserve actor mesh as the external transform container.
     p.mesh.clear();
+
     p.mesh.add(root);
 
-    const team = p.team === 1 ? 1 : 0;
-    const heavy = team === 1;
+    // Body
+    const pelvis = new THREE.Group();
 
+    pelvis.position.set(0, 0, 0);
+
+    root.add(pelvis);
+
+    lathe(
+        pelvis,
+        [
+            [0.085, -0.10],
+            [0.12, -0.055],
+            [0.13, 0],
+            [0.12, 0.07],
+            [0.085, 0.11],
+            [0, 0.12]
+        ],
+        cloth(team),
+        0,
+        0.91,
+        0,
+        20
+    );
+
+    // Upper body
     const upper = new THREE.Group();
-
-    upper.position.set(0, 0, 0);
 
     root.add(upper);
 
-    // Pelvis
-    const pelvis = lathe(
-        root,
-        [
-            [0.12, -0.12],
-            [0.17, -0.07],
-            [0.19, 0],
-            [0.18, 0.10],
-            [0.13, 0.15],
-            [0, 0.16]
-        ],
-        fabricMaterial(team),
-        0, 0.90, 0,
-        18
-    );
-
-    // Torso
-    makeTorso(upper, team, heavy);
-
-    makeNeck(upper, team);
-
-    makeVest(upper, team, heavy);
-
-    makeHead(upper, team);
+    buildTorso(upper, team);
+    buildNeck(upper, team);
+    buildArmor(upper, team);
+    buildHead(upper, team);
 
     // Arms
-    const leftArm = makeArm(upper, team, -1, heavy);
-    const rightArm = makeArm(upper, team, 1, heavy);
+    const leftArm = buildArm(upper, team, -1);
+    const rightArm = buildArm(upper, team, 1);
 
     // Legs
-    const leftLeg = makeLeg(root, team, -1, heavy);
-    const rightLeg = makeLeg(root, team, 1, heavy);
+    const leftLeg = buildLeg(root, team, -1);
+    const rightLeg = buildLeg(root, team, 1);
 
-    // Shoulder patches
-    for (const side of [-1, 1]) {
-        const patch = box(
-            upper,
-            side * 0.27,
-            1.43,
-            -0.015,
-            0.09,
-            0.11,
-            0.035,
-            team === 0 ? MAT.amberLight : MAT.azureLight
-        );
-
-        patch.rotation.z = side * -0.15;
-    }
-
-    // Weapon holder
+    // Weapon holder at chest / shoulder height
     const weaponHolder = new THREE.Group();
 
-    weaponHolder.position.set(0.19, 1.04, -0.28);
+    weaponHolder.position.set(
+        0.14,
+        1.26,
+        -0.22
+    );
 
     upper.add(weaponHolder);
 
-    // Weapon
     const weapon = new THREE.Group();
 
     weaponHolder.add(weapon);
 
-    // Arm aiming positions
-    leftArm.shoulder.rotation.x = -0.8;
-    leftArm.shoulder.rotation.z = 0.35;
+    // Right hand grips the rear grip.
+    // Left hand supports the front of the weapon.
+    //
+    // These are visual attachment positions. The hand meshes
+    // remain parented to their arm joints.
 
-    rightArm.shoulder.rotation.x = -0.95;
-    rightArm.shoulder.rotation.z = -0.15;
+    rightArm.hand.position.set(
+        0,
+        -0.34,
+        -0.025
+    );
 
-    leftArm.elbow.rotation.x = -0.5;
-    rightArm.elbow.rotation.x = -0.65;
+    leftArm.hand.position.set(
+        0,
+        -0.34,
+        -0.025
+    );
 
-    const bomb = createBomb(root);
+    // Initial bent-arm pose
+    rightArm.shoulder.rotation.set(
+        -0.95,
+        0,
+        -0.12
+    );
+
+    leftArm.shoulder.rotation.set(
+        -0.85,
+        0,
+        0.18
+    );
+
+    rightArm.elbow.rotation.x = -0.55;
+    leftArm.elbow.rotation.x = -0.65;
+
+    // Bomb
+    const bomb = buildBomb(root);
 
     bomb.root.visible = false;
 
@@ -1409,18 +1597,25 @@ function buildOperator(p, preview = false) {
         root,
         upper,
         pelvis,
+
         leftArm,
         rightArm,
+
         leftLeg,
         rightLeg,
+
         weaponHolder,
         weapon,
+
         bomb,
+
         team,
         preview,
+
         walk: 0,
-        fall: 0,
         crouch: 0,
+        fall: 0,
+
         lastWeapon: -999
     };
 
@@ -1435,18 +1630,24 @@ function buildOperator(p, preview = false) {
 // WEAPON UPDATE
 // ============================================================
 
-function getWeaponId(p) {
+function weaponId(p) {
     const id = p.guns?.[p.slot]?.id ?? 1;
 
-    return Number.isFinite(id) ? Math.max(0, Math.min(6, id)) : 1;
+    return Math.max(
+        0,
+        Math.min(6, Number(id) || 0)
+    );
 }
 
 function updateWeapon(p, rig) {
     if (!rig) return;
 
-    const id = getWeaponId(p);
+    const id = weaponId(p);
 
-    if (rig.lastWeapon === id && rig.weapon.children.length) {
+    if (
+        rig.lastWeapon === id &&
+        rig.weapon.children.length > 0
+    ) {
         return;
     }
 
@@ -1454,68 +1655,78 @@ function updateWeapon(p, rig) {
 
     const model = createWeapon(id, p.team);
 
-    model.position.set(0, 0, 0);
-
+    // Barrel direction is -Z.
     model.rotation.set(0, 0, 0);
 
     rig.weapon.add(model);
 
     rig.weapon.rotation.set(
         0,
-        id === 0 ? -0.2 : 0,
-        id === 0 ? 0.6 : 0
+        0,
+        id === 0 ? 0.5 : 0
     );
 
     rig.lastWeapon = id;
 }
 
 // ============================================================
-// BOMB CARRIER
+// BOMB UPDATE
 // ============================================================
 
 function updateBomb(p, rig) {
     if (!rig) return;
 
-    const carrying = typeof carrier !== 'undefined' && carrier === p;
+    const carrying =
+        typeof carrier !== 'undefined' &&
+        carrier === p;
 
     rig.bomb.root.visible = carrying;
 
     if (carrying) {
         rig.bomb.led.material.emissiveIntensity =
-            0.5 + (Math.sin(bombTime * CONFIG.bombBlinkSpeed) + 1) * 2;
+            1 + (
+                Math.sin(bombTime * 4) + 1
+            ) * 1.8;
     }
 }
 
 // ============================================================
-// ANIMATION
+// ANIMATION HELPERS
 // ============================================================
 
-function lerp(a, b, t) {
-    return a + (b - a) * t;
+function smooth(current, target, speed, dt) {
+    return current + (
+        target - current
+    ) * Math.min(1, dt * speed);
 }
 
-function smooth(current, target, speed, dt) {
-    return lerp(
-        current,
-        target,
-        Math.min(1, dt * speed)
-    );
-}
+// ============================================================
+// OPERATOR ANIMATION
+// ============================================================
 
 function animateOperator(p, rig, dt) {
-    if (!p || !rig) return;
+    if (!p || !rig) return rig;
+
+    // IMPORTANT: rebuild when the player's team changes.
+    if (rig.team !== (p.team === 1 ? 1 : 0)) {
+        rig = buildOperator(p, rig.preview);
+    }
 
     const alive = p.alive !== false;
+
     const moving = !!p.moving;
+
     const duck = !!p.duck;
 
     const speed = moving ? 1 : 0;
 
-    animationTime += dt;
+    rig.walk += dt * (moving ? 10 : 2);
 
-    rig.walk += dt * (moving ? CONFIG.walkSpeed : 2);
+    const wave = Math.sin(rig.walk);
 
-    // Smooth crouching
+    const reverseWave = Math.sin(rig.walk + PI);
+
+    // Crouching
     rig.crouch = smooth(
         rig.crouch,
         duck ? 1 : 0,
@@ -1523,190 +1734,217 @@ function animateOperator(p, rig, dt) {
         dt
     );
 
-    // Smooth falling
-    const targetFall = alive
-        ? 0
-        : Math.max(0.15, Number(p.fall) || 0.8);
+    const crouch = rig.crouch;
 
+    // Falling
     rig.fall = smooth(
         rig.fall,
-        targetFall,
-        CONFIG.fallSpeed,
+        alive ? 0 : Math.max(0.15, Number(p.fall) || 0.8),
+        5,
         dt
     );
 
-    const crouch = rig.crouch;
     const fall = rig.fall;
 
-    const wave = Math.sin(rig.walk);
-    const wave2 = Math.sin(rig.walk + PI);
-
-    // Walking
-    const legSwing = wave * 0.55 * speed;
-    const otherLegSwing = wave2 * 0.55 * speed;
-
+    // Leg swing
     rig.leftLeg.hip.rotation.x = smooth(
         rig.leftLeg.hip.rotation.x,
-        legSwing,
+        wave * 0.48 * speed + crouch * 0.30,
         12,
         dt
     );
 
     rig.rightLeg.hip.rotation.x = smooth(
         rig.rightLeg.hip.rotation.x,
-        otherLegSwing,
+        reverseWave * 0.48 * speed + crouch * 0.30,
         12,
         dt
     );
 
-    // Knee response
+    // Knee movement
     rig.leftLeg.knee.rotation.x = smooth(
         rig.leftLeg.knee.rotation.x,
-        Math.max(0, -legSwing) * 0.8,
-        10,
+        Math.max(0, -wave) * 0.55 + crouch * 0.8,
+        12,
         dt
     );
 
     rig.rightLeg.knee.rotation.x = smooth(
         rig.rightLeg.knee.rotation.x,
-        Math.max(0, -otherLegSwing) * 0.8,
-        10,
+        Math.max(0, -reverseWave) * 0.55 + crouch * 0.8,
+        12,
         dt
     );
 
     // Feet
     rig.leftLeg.boot.rotation.x = wave * 0.10 * speed;
 
-    rig.rightLeg.boot.rotation.x = wave2 * 0.10 * speed;
+    rig.rightLeg.boot.rotation.x = reverseWave * 0.10 * speed;
 
-    // Arms follow body movement
-    rig.leftArm.shoulder.rotation.x =
-        -0.8 + wave2 * 0.09 * speed;
+    // Arms maintain weapon grip
+    rig.leftArm.shoulder.rotation.x = smooth(
+        rig.leftArm.shoulder.rotation.x,
+        -0.85 + reverseWave * 0.035 * speed,
+        8,
+        dt
+    );
 
-    rig.rightArm.shoulder.rotation.x =
-        -0.95 + wave * 0.09 * speed;
+    rig.rightArm.shoulder.rotation.x = smooth(
+        rig.rightArm.shoulder.rotation.x,
+        -0.95 + wave * 0.035 * speed,
+        8,
+        dt
+    );
 
-    // Weapon holding
-    rig.leftArm.elbow.rotation.x = -0.5;
-    rig.rightArm.elbow.rotation.x = -0.65;
+    rig.leftArm.elbow.rotation.x = -0.65;
 
-    // Upper-body pitch
+    rig.rightArm.elbow.rotation.x = -0.55;
+
+    // Pitch follows player's look direction
     const pitch = THREE.MathUtils.clamp(
         Number(p.pitch) || 0,
-        -CONFIG.pitchLimit,
-        CONFIG.pitchLimit
+        -1.15,
+        1.15
     );
 
     rig.upper.rotation.x = smooth(
         rig.upper.rotation.x,
         -pitch * 0.65,
-        9,
+        10,
         dt
     );
 
-    // Slight torso movement
+    // Small torso rotation while walking
     rig.upper.rotation.z = smooth(
         rig.upper.rotation.z,
-        wave * 0.035 * speed,
+        wave * 0.025 * speed,
         8,
         dt
     );
 
-    // Crouch
-    rig.root.position.y = -crouch * 0.36;
+    // Crouch height
+    rig.root.position.y = -crouch * 0.32;
 
     rig.upper.position.y = -crouch * 0.08;
 
-    rig.upper.scale.y = 1 - crouch * 0.12;
+    // Walking bounce
+    rig.root.position.y +=
+        Math.abs(Math.sin(rig.walk * 2)) *
+        0.018 *
+        speed;
 
-    rig.leftLeg.hip.rotation.x += crouch * 0.38;
-    rig.rightLeg.hip.rotation.x += crouch * 0.38;
-
-    rig.leftLeg.knee.rotation.x += crouch * 0.85;
-    rig.rightLeg.knee.rotation.x += crouch * 0.85;
-
-    // Walking body bounce
-    const bounce = Math.abs(Math.sin(rig.walk * 2)) * 0.025 * speed;
-
-    rig.root.position.y += bounce;
-
-    // Death animation
+    // Death
     rig.root.rotation.z = smooth(
         rig.root.rotation.z,
-        alive ? 0 : -fall * 1.25,
+        alive ? 0 : -fall * 1.15,
         5,
         dt
     );
 
     rig.root.rotation.x = smooth(
         rig.root.rotation.x,
-        alive ? 0 : fall * 0.18,
+        alive ? 0 : fall * 0.15,
         5,
         dt
     );
 
-    // Dead arms relax
+    // Death pose
     if (!alive) {
-        rig.leftArm.shoulder.rotation.x = lerp(
+        rig.leftArm.shoulder.rotation.x = smooth(
             rig.leftArm.shoulder.rotation.x,
-            -0.2,
-            Math.min(1, dt * 3)
+            -0.15,
+            3,
+            dt
         );
 
-        rig.rightArm.shoulder.rotation.x = lerp(
+        rig.rightArm.shoulder.rotation.x = smooth(
             rig.rightArm.shoulder.rotation.x,
-            -0.2,
-            Math.min(1, dt * 3)
+            -0.15,
+            3,
+            dt
         );
     }
 
     updateWeapon(p, rig);
 
     updateBomb(p, rig);
+
+    return rig;
 }
 
 // ============================================================
-// PREVIEW ACTOR
+// PREVIEW
 // ============================================================
 
 function rebuildPreview() {
-    if (typeof previewActor === 'undefined' || !previewActor) {
+    if (
+        typeof previewActor === 'undefined' ||
+        !previewActor
+    ) {
         return;
     }
 
     buildOperator(previewActor, true);
 
-    if (typeof previewGun !== 'undefined' && previewGun) {
+    // Remove legacy weapon from lobby stand.
+    if (
+        typeof previewGun !== 'undefined' &&
+        previewGun
+    ) {
         previewGun.clear();
-    }
-
-    const rig = rigs.get(previewActor);
-
-    if (rig) {
-        rig.root.position.y = 0;
     }
 }
 
 // ============================================================
-// TEAM SWITCHING
+// PREVIEW TEAM INTERCEPTION
 // ============================================================
 
 function installPreviewTeam() {
-    if (typeof previewTeam !== 'function') return;
+    if (typeof previewTeam !== 'function') {
+        console.warn('[OPERATORS PRO] previewTeam not found.');
+        return;
+    }
 
-    const original = previewTeam;
+    const originalPreviewTeam = previewTeam;
 
-    window.previewTeam = function (...args) {
-        const result = original.apply(this, args);
+    previewTeam = function (team, ...args) {
+        // Update team before rebuilding the model.
+        if (
+            typeof previewActor !== 'undefined' &&
+            previewActor
+        ) {
+            previewActor.team = team === 1 ? 1 : 0;
+        }
 
-        rebuildPreview();
+        const result = originalPreviewTeam.call(
+            this,
+            team,
+            ...args
+        );
+
+        // Rebuild after original menu logic.
+        if (
+            typeof previewActor !== 'undefined' &&
+            previewActor
+        ) {
+            previewActor.team = team === 1 ? 1 : 0;
+
+            buildOperator(previewActor, true);
+        }
+
+        if (
+            typeof previewGun !== 'undefined' &&
+            previewGun
+        ) {
+            previewGun.clear();
+        }
 
         return result;
     };
 }
 
 // ============================================================
-// DRAW WRAPPER
+// DRAW INTERCEPTION
 // ============================================================
 
 function installDraw() {
@@ -1717,21 +1955,24 @@ function installDraw() {
 
     const originalDraw = draw;
 
-    window.draw = function (...args) {
+    draw = function (...args) {
         const result = originalDraw.apply(this, args);
 
         const now = performance.now();
 
         const dt = Math.min(
-            Math.max((now - lastTime) / 1000, 0),
-            0.05
+            0.05,
+            Math.max(0, (now - lastTime) / 1000)
         );
 
         lastTime = now;
 
         bombTime += dt;
 
-        if (typeof actors !== 'undefined' && Array.isArray(actors)) {
+        if (
+            typeof actors !== 'undefined' &&
+            Array.isArray(actors)
+        ) {
             for (const p of actors) {
                 if (!p || !p.mesh) continue;
 
@@ -1741,29 +1982,17 @@ function installDraw() {
                     rig = buildOperator(p);
                 }
 
-                animateOperator(p, rig, dt);
+                rig = animateOperator(p, rig, dt);
 
-                // First-person player should not see their own body.
-                // Dead player model remains visible for death/spectator view.
-                if (typeof me !== 'undefined' && p === me) {
-                    const dead = p.alive === false;
-
-                    let firstPerson = false;
-
-                    if (
-                        typeof camera !== 'undefined' &&
-                        camera &&
-                        p.mesh
-                    ) {
-                        const actorPosition = new THREE.Vector3();
-
-                        p.mesh.getWorldPosition(actorPosition);
-
-                        firstPerson =
-                            camera.position.distanceTo(actorPosition) < 2.5;
-                    }
-
-                    rig.root.visible = dead || !firstPerson;
+                // First-person model is completely hidden.
+                // Dead player's body remains visible.
+                if (
+                    typeof me !== 'undefined' &&
+                    p === me
+                ) {
+                    rig.root.visible = (
+                        p.alive === false
+                    );
                 } else {
                     rig.root.visible = true;
                 }
@@ -1788,7 +2017,10 @@ function installDraw() {
 // ============================================================
 
 function initialize() {
-    if (typeof actors !== 'undefined' && Array.isArray(actors)) {
+    if (
+        typeof actors !== 'undefined' &&
+        Array.isArray(actors)
+    ) {
         for (const p of actors) {
             if (p && p.mesh) {
                 buildOperator(p);
@@ -1803,19 +2035,20 @@ function initialize() {
     installDraw();
 
     console.log(
-        '%c SALT FRONTIER: OPERATORS PRO LOADED ',
-        'background:#263b32;color:#fff;padding:6px;font-weight:bold'
+        '[OPERATORS PRO] v2 initialized successfully.'
     );
 }
 
 // ============================================================
-// SAFE START
+// START
 // ============================================================
 
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initialize, {
-        once: true
-    });
+    document.addEventListener(
+        'DOMContentLoaded',
+        initialize,
+        { once: true }
+    );
 } else {
     initialize();
 }
