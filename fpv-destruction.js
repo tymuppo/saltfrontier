@@ -1,7 +1,10 @@
 // fpv-destruction.js — разрушаемые укрытия и боевой FPV-дрон. Подключается самым последним.
 (() => {
 'use strict';
-const offline = () => !(typeof net !== 'undefined' && net.match); // по сети разрушения и дрон не синхронизируются
+const online = () => typeof net !== 'undefined' && !!net.match;
+// в сети дрон разрешает mega-tactics.js (настройка комнаты); без него он остаётся офлайновым
+const allowed = () => window.fpvAllowed ? window.fpvAllowed() : !online();
+let netBoom = false; // разрушения в сети только от взрывов дрона: их получают все игроки
 const std = o => new THREE.MeshStandardMaterial(o);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const M4 = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), EU = new THREE.Euler();
@@ -102,7 +105,7 @@ function visualParts() {
   return parts;
 }
 function destroyAt(x, y, z, radius = 4.5) {
-  if (!offline()) return 0;
+  if (online() && !netBoom) return 0;
   const origin = { x, y, z }, targets = [];
   for (let i = boxes.length - 1; i >= 0; i--) {
     const b = boxes[i];
@@ -213,7 +216,8 @@ const droneFree = (x, y, z) => y > .15 && y < 30 && x > 3.2 && z > 3.2 && x < MA
   !boxes.some(b => x + .2 > b.a[0] && x - .2 < b.b[0] && y + .15 > b.a[1] && y - .15 < b.b[1] && z + .2 > b.a[2] && z - .2 < b.b[2]);
 
 function launch() {
-  if (fly || !offline() || !me.alive || phase !== 'live' || buying || pauseOpen || selectedMode === 'aim') return;
+  if (!allowed() && me.alive && phase === 'live') return say('В этой комнате FPV-дроны запрещены', 2);
+  if (fly || !me.alive || phase !== 'live' || buying || pauseOpen || selectedMode === 'aim') return;
   if (freeMode()) { if (T < readyAt) return say(`Дрон перезаряжается: ${Math.ceil(readyAt - T)} с`, 1.5); }
   else if (!owned) return say('Купите FPV-дрон в меню закупки (B)', 2);
   const o = eye(me), dx = -Math.sin(me.yaw), dz = -Math.cos(me.yaw);
@@ -242,7 +246,8 @@ function detonate() {
     const dx = q.x - x, dy = q.y + 1 - y, dz = q.z - z, d = Math.hypot(dx, dy, dz);
     if (d < 5 && (d < 1 || wallDist([x, y, z], [dx / d, dy / d, dz / d]) >= d - .4)) damage(q, 150 * (1 - d / 6.5), me, { name: 'FPV-дрон', reward: 300 }, false);
   }
-  destroyAt(x, y, z, 4.5);
+  netBoom = true; const destroyed = destroyAt(x, y, z, 4.5); netBoom = false;
+  window.fpvOnBoom?.(x, y, z, destroyed);
   particle(x, y, z, 0xffaa22, 45, 14, .7, .18); particle(x, y, z, 0x444444, 25, 6, 1.4, .3);
   snd(55, 1.4, .8, 1, { x, z });
 }
@@ -256,7 +261,7 @@ function damageDrone(amount) {
 function enemyFire() {
   for (const p of actors) {
     if (!fly) return;
-    if (p === me || !p.alive || p.team === me.team || p.blind > 0) continue;
+    if (p === me || !p.bot || !p.alive || p.team === me.team || p.blind > 0) continue;
     const o = eye(p), dx = fly.x - o[0], dy = fly.y - o[1], dz = fly.z - o[2], d = Math.hypot(dx, dy, dz), gun = p.guns?.[p.slot];
     if (d > 32 || !gun || !gun.id || wallDist(o, [dx / d, dy / d, dz / d]) < d || Math.random() > .45) continue;
     p.yaw = Math.atan2(-dx, -dz); p.pitch = Math.atan2(dy, Math.hypot(dx, dz));
@@ -340,7 +345,7 @@ $('toMenu').onclick = () => exitToMenu();
 const baseShop = shop;
 shop = function () {
   baseShop();
-  if (!offline()) return;
+  if (!allowed()) return;
   const b = document.createElement('button'); b.id = 'buyDrone';
   b.textContent = freeMode() ? 'FPV-дрон: бесплатно, клавиша V' : owned ? 'FPV-дрон куплен · клавиша V' : 'FPV-дрон (800 CR)';
   b.disabled = freeMode() || owned || me.money < 800;
@@ -362,4 +367,6 @@ if ($('mobileHud')) {
   $('mobileHud').append(b);
 }
 window.destroyAt = destroyAt;
+window.fpv = { drone, get fly() { return fly; }, detonate, endFlight, damageDrone,
+  netExplosion(x, y, z) { netBoom = true; destroyAt(x, y, z, 4.5); netBoom = false; particle(x, y, z, 0xffaa22, 45, 14, .7, .18); snd(55, 1.4, .8, 1, { x, z }); } };
 })();
