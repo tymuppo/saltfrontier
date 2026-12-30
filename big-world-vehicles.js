@@ -1,78 +1,120 @@
-// big-world-vehicles.js — карты вдвое шире, «Ужгород» и военная техника. Подключается самым последним.
+// big-world-vehicles.js — карты вдвое шире, «Город» и военная техника. Подключается самым последним.
 (() => {
 'use strict';
 const std = o => new THREE.MeshStandardMaterial(o);
 const online = () => typeof net !== 'undefined' && !!net.match;
 const M4 = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3();
 
-// ======================= КАРТА 6 «УЖГОРОД» =======================
-const UZH = 6;
-MAPS.push({ n: 'Ужгород', sky: 0xbfe0ff, wall: 0xffffff, ground: 0xffffff, g: MAPS[0].g });
+// ======================= КАРТА 6 «ГОРОД» =======================
+const CITY = 6;
+MAPS.push({ n: 'Город', sky: 0x8fb6e0, wall: 0xffffff, ground: 0xffffff, g: MAPS[0].g });
 LAYOUTS.push({ b: [[3,9,5,4],[3,17,5,4],[20,9,5,4],[19,18,5,4]], c: [[9,7],[10,15],[5,6],[2,14],[10,21],[18,7],[26,15],[18,22]] });
 PLATS.push([]);
-INFO.push('Река Уж и каменный мост: слева Старый город и площадь, справа замок.');
-THEMES.push({ top: '#3f86d8', low: '#d9ecf7', fog: 0xc8dce6, near: 55, far: 170, sun: 0xfff0d0, si: 1.1, hs: 0xdcefff, hg: 0x5d6b3c, hi: .65, wall: 0xf2e4c8, ground: 0xcfc6ae, trim: 0x8a5a3c, metal: 0, rough: 1, exp: 1.15 });
-{ const c = document.createElement('canvas'); c.width = 16; c.height = 256; const g = c.getContext('2d'), l = g.createLinearGradient(0, 0, 0, 256); l.addColorStop(.1, '#3f86d8'); l.addColorStop(.62, '#d9ecf7'); g.fillStyle = l; g.fillRect(0, 0, 16, 256); skies.push(new THREE.CanvasTexture(c)); }
+INFO.push('Городские проспекты, дворы и эстакада над центральной улицей.');
+THEMES.push({ top: '#4a78b8', low: '#d5e2ee', fog: 0xb9c6d2, near: 55, far: 170, sun: 0xfff1da, si: 1, hs: 0xd5e6ff, hg: 0x4a4a48, hi: .65, wall: 0xb9b4ac, ground: 0x8f918f, trim: 0x55606a, metal: 0, rough: 1, exp: 1.1 });
+{ const c = document.createElement('canvas'); c.width = 16; c.height = 256; const g = c.getContext('2d'), l = g.createLinearGradient(0, 0, 0, 256); l.addColorStop(.1, '#4a78b8'); l.addColorStop(.62, '#d5e2ee'); g.fillStyle = l; g.fillRect(0, 0, 16, 256); skies.push(new THREE.CanvasTexture(c)); }
 
-const U = { stone: std({ color: 0xa69c8c, roughness: .95 }), water: std({ color: 0x2b6f8f, metalness: .7, roughness: .12 }), foam: std({ color: 0x9fd0e0, roughness: .4 }),
-  bark: std({ color: 0x5a3f28, roughness: 1 }), linden: std({ color: 0x4f8a38, roughness: .95 }), pole: std({ color: 0x22282e, metalness: .7 }),
-  lamp: std({ color: 0xfff1c4, emissive: 0xffd070 }), roof: std({ color: 0xa8432c, roughness: .8 }),
-  facade: [0xe9b15a, 0xc96f58, 0x7fae9a, 0xd8c56a].map(color => std({ color, roughness: .85 })), umbrella: std({ color: 0xc23b3b, roughness: .7, side: THREE.DoubleSide }) };
+const U = { asphalt: std({ color: 0x2b2e32, roughness: .95 }), paint: std({ color: 0xe8e8e0, roughness: .8 }), concrete: std({ color: 0x9a9b98, roughness: .95 }),
+  sand: std({ color: 0xa8945f, roughness: 1 }), wood: std({ color: 0x8a5f32, roughness: .9 }), pole: std({ color: 0x252b30, metalness: .7 }), dark: std({ color: 0x14171a, roughness: .9 }),
+  glass: std({ color: 0x27333d, metalness: .7, roughness: .15 }), lit: std({ color: 0xffe2a0, emissive: 0xd89a40 }), red: std({ color: 0xff3b30, emissive: 0xaa1008 }), green: std({ color: 0x35d06a, emissive: 0x0c7a30 }),
+  facade: [0xb5a999, 0x8e9aa6, 0xa9786a, 0xc4bfae].map(color => std({ color, roughness: .85 })), car: [0x8d2f2f, 0x2f4f7d, 0x6d7276, 0x3e5a44].map(color => std({ color, roughness: .5, metalness: .5 })) };
 const put = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; world.add(o); return o; };
-function uzhgorod({ solid, add }) {
-  // река между колоннами 13–15, перила-набережные и закрытые торцы
-  put(new THREE.PlaneGeometry(8.6, 51), U.water, 43.5, .04, 43.5).rotation.x = -Math.PI / 2;
-  for (let z = 21; z < 68; z += 4) add(U.foam, 2.6, .02, .12, 41.5 + (z % 3), .07, z);
-  for (const x of [38.7, 48]) solid(U.stone, x, 0, 18, x + .3, .7, 69);
-  for (const z of [18, 68.7]) solid(U.stone, 39, 0, z, 48, .7, z + .3);
-  // высокий мост: по нему ездят, под ним пролетает дрон
-  solid(U.stone, 39, 2.4, 39, 48, 2.72, 48);
-  for (let k = 0; k < 8; k++) { const h = .34 * (k + 1); solid(U.stone, 35.8 + k * .4, 0, 39, 36.2 + k * .4, h, 48); solid(U.stone, 50.8 - k * .4, 0, 39, 51.2 - k * .4, h, 48); }
-  for (const z of [39, 47.75]) solid(U.stone, 39, 2.72, z, 48, 3.5, z + .25);
-  for (const x of [41.8, 45]) solid(U.stone, x, 0, 42.5, x + .4, 2.4, 44.5);
-  // липовая набережная и фонари
-  for (let z = 21; z <= 66; z += 7.5) for (const x of [36.6, 50.4]) {
-    if (z > 37 && z < 50) continue;
-    put(new THREE.CylinderGeometry(.14, .2, 2.4, 8), U.bark, x, 1.2, z); boxes.push({ a: [x - .2, 0, z - .2], b: [x + .2, 2.4, z + .2], metal: true });
-    for (const [dx, y, r] of [[0, 3.2, 1.05], [.5, 2.7, .7], [-.5, 2.8, .7]]) put(new THREE.SphereGeometry(r, 10, 8), U.linden, x + dx, y, z);
-    put(new THREE.CylinderGeometry(.05, .07, 3, 8), U.pole, x, 1.5, z + 3.4); put(new THREE.SphereGeometry(.18, 10, 8), U.lamp, x, 3.1, z + 3.4);
-  }
-  // Старый город: цветные пояса, черепичные крыши, уличное кафе
-  LAYOUTS[UZH].b.slice(0, 2).forEach(([c, r, w, h], n) => {
-    const x = (c + w / 2) * S, z = (r + h / 2) * S;
-    for (const y of [3.35, 6.45]) for (const side of [-1, 1]) add(U.facade[(n * 2 + (y > 4)) % 4], w * S + .5, .4, .2, x, y, z + side * (h * S / 2 + .15));
-    const roof = new THREE.ConeGeometry(1, 2.4, 4); roof.rotateY(Math.PI / 4); roof.scale(w * S * .72, 1, h * S * .72); put(roof, U.roof, x, 7.8, z);
-  });
-  for (const [x, z] of [[26, 27], [29, 33], [24, 45], [29, 57], [12, 45]]) {
-    put(new THREE.CylinderGeometry(.04, .04, 2.2, 6), U.pole, x, 1.1, z); put(new THREE.ConeGeometry(.9, .5, 10), U.umbrella, x, 2.3, z);
-    solid(U.facade[1], x - .45, 0, z - .45, x + .45, .85, z + .45);
-  }
-  // замок: бастионы с проломами, башни с зубцами и внутренний двор
-  for (const [z0, z1] of [[18, 27], [33, 39], [48, 54], [60, 69]]) { solid(U.stone, 54, 0, z0, 55.2, 3.8, z1); for (let z = z0 + .3; z < z1 - .6; z += 1.5) add(U.stone, 1.3, .6, .7, 54.6, 4.1, z + .3); }
-  for (const [x0, x1] of [[57, 63], [69, 78]]) solid(U.stone, x0, 0, 17, x1, 3.8, 18.2);
-  for (const [x, z] of [[54.6, 17.6], [54.6, 69], [81, 17.6], [81, 69]]) {
-    put(new THREE.CylinderGeometry(2, 2.3, 7, 14), U.stone, x, 3.5, z); put(new THREE.ConeGeometry(2.5, 2.6, 14), U.roof, x, 8.3, z);
-    boxes.push({ a: [x - 1.5, 0, z - 1.5], b: [x + 1.5, 7, z + 1.5] });
+const deco = (mat, w, h, d, x, y, z) => put(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+function block(mat, x0, y0, z0, x1, y1, z1) {
+  deco(mat, x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const b = { a: [x0, y0, z0], b: [x1, y1, z1] }; boxes.push(b); addToBuckets(b);
+}
+// укрытие: 0 бетон, 1 мешки, 2 ящики, 3 разбитое авто; turn — вдоль оси Z
+function cover(type, x, z, turn, n = 0) {
+  const box = (mat, w, y0, y1, d, off = 0) => { const hx = (turn ? d : w) / 2, hz = (turn ? w : d) / 2, cx = x + (turn ? 0 : off), cz = z + (turn ? off : 0); block(mat, cx - hx, y0, cz - hz, cx + hx, y1, cz + hz); };
+  if (type === 0) { box(U.concrete, 2.8, 0, 1.25, .8); box(U.paint, 2.82, .85, 1, .82); }
+  else if (type === 1) { box(U.sand, 2.8, 0, .4, 1); box(U.sand, 2.5, .4, .8, .85); box(U.sand, 2.1, .8, 1.15, .7); }
+  else if (type === 2) { box(U.wood, 1.4, 0, 1.4, 1.4, -.72); box(U.wood, 1.3, 0, 1.3, 1.3, .7); box(U.wood, 1, 1.4, 2.3, 1, -.6); }
+  else {
+    const paint = U.car[n % 4];
+    box(paint, 4.2, .35, 1.05, 1.9); box(U.glass, 2.1, 1.05, 1.6, 1.75, .3); box(paint, 1.9, 1.6, 1.72, 1.8, .3);
+    for (const off of [-1.35, 1.35]) box(U.dark, .75, 0, .7, 2, off);
   }
 }
+let dressed = false;
+function dressCity(k) {
+  dressed = true;
+  const X = 43.5 * k, far = 84 * k;
+  const flat = (mat, w, d, x, z, y = .025) => deco(mat, w, .02, d, x, y, z);
+  flat(U.asphalt, 14 * k, far, X, far / 2);
+  for (const z of [15, 45, 72]) flat(U.asphalt, far, 7 * k, far / 2, z * k, .02);
+  for (let z = 4; z < far; z += 5) flat(U.paint, .2, 2.6, X, z, .045);
+  for (const z of [15, 45, 72]) {
+    for (let x = 4; x < far; x += 5) if (Math.abs(x - X) > 8 * k) flat(U.paint, 2.6, .18, x, z * k, .045);
+    for (const s of [-1, 1]) for (let x = X - 6 * k; x <= X + 6 * k; x += 1.4) flat(U.paint, .7, 3, x, z * k + s * (3.5 * k + 2), .05);
+  }
+  // дома на кварталах: этажи, окна, подъезды и вывески
+  const windows = [[], []];
+  const win = (x, y, z, w, d) => windows[Math.random() < .4 ? 1 : 0].push([x, y, z, w, d]);
+  LAYOUTS[CITY].b.forEach(([c, r, w, h], n) => {
+    const x0 = c * S * k, x1 = (c + w) * S * k, z0 = r * S * k, z1 = (r + h) * S * k, top = [13, 16, 11, 14][n];
+    block(U.facade[n], x0 - .05, 3.4, z0 - .05, x1 + .05, top, z1 + .05);
+    deco(U.dark, x1 - x0 + .6, .4, z1 - z0 + .6, (x0 + x1) / 2, top + .2, (z0 + z1) / 2);
+    for (let y = 1.9; y < top - .8; y += 2.7) {
+      for (let x = x0 + 1.8; x < x1 - 1; x += 3) for (const z of [z0 - .09, z1 + .09]) win(x, y, z, 1.4, .08);
+      for (let z = z0 + 1.8; z < z1 - 1; z += 3) for (const x of [x0 - .09, x1 + .09]) win(x, y, z, .08, 1.4);
+    }
+    const front = (x0 + x1) / 2 < X ? 1 : -1, wx = front > 0 ? x1 : x0, mz = (z0 + z1) / 2;
+    deco(U.dark, .16, 2.5, 2, wx + front * .15, 1.25, mz); deco(U.concrete, 1.4, .18, 3, wx + front * .6, 2.75, mz);
+    const cv2 = document.createElement('canvas'); cv2.width = 256; cv2.height = 64; const g = cv2.getContext('2d');
+    g.fillStyle = ['#1d6b45', '#213f73', '#8a2d28', '#6a4a12'][n]; g.fillRect(0, 0, 256, 64); g.fillStyle = '#fff'; g.font = 'bold 36px Verdana'; g.textAlign = 'center'; g.fillText(['АПТЕКА', 'ОФИС', 'МАРКЕТ', 'КАФЕ'][n], 128, 45);
+    const sign = put(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv2) }), wx + front * .2, 3.7, mz); sign.rotation.y = front * Math.PI / 2;
+    // двор: скамейки и фонари
+    for (const dz of [-4, 4]) {
+      const bx = wx + front * 3;
+      block(U.wood, bx - .35, 0, mz + dz - 1, bx + .35, .5, mz + dz + 1); deco(U.wood, .12, .6, 2, bx - front * .35, .8, mz + dz);
+      deco(U.pole, .14, 4.4, .14, bx, 2.2, mz + dz * 1.6); deco(U.lit, .5, .18, .5, bx, 4.45, mz + dz * 1.6);
+    }
+  });
+  const M = new THREE.Matrix4(), unit = new THREE.BoxGeometry(1, 1, 1);
+  windows.forEach((list, i) => {
+    const mesh = new THREE.InstancedMesh(unit, i ? U.lit : U.glass, list.length);
+    list.forEach(([x, y, z, w, d], n) => mesh.setMatrixAt(n, M.makeScale(w, 1.3, d).setPosition(x, y, z))); world.add(mesh);
+  });
+  // надземный переход: низ 3.7 м, под ним проходят БТР и FPV-дрон
+  const Z = 43.5 * k, half = 6.5 * k, H = 4;
+  block(U.concrete, X - half, 3.7, Z - 2, X + half, H, Z + 2);
+  for (const z of [Z - 2, Z + 1.8]) block(U.pole, X - half, H, z, X + half, H + .9, z + .2);
+  for (let i = 0; i < 12; i++) for (const s of [-1, 1]) {
+    const a = X + s * (half + (12 - i) * .8), b = a - s * .8;
+    block(U.concrete, Math.min(a, b), 0, Z - 2, Math.max(a, b), H * (i + 1) / 12, Z + 2);
+  }
+  // светофоры, остановки, блокпосты и припаркованные машины
+  for (const z of [15, 72]) for (const s of [-1, 1]) {
+    const x = X + s * 7.6 * k, zz = z * k + s * 4 * k;
+    deco(U.pole, .16, 4, .16, x, 2, zz); deco(U.dark, .4, 1, .4, x, 4.3, zz); deco(U.red, .2, .2, .44, x, 4.55, zz); deco(U.green, .2, .2, .44, x, 4.05, zz);
+  }
+  for (const [s, z] of [[-1, 30], [1, 58]]) {
+    const x = X + s * 8 * k;
+    block(U.glass, x + s - .1, 0, z * k - 2.5, x + s + .1, 2.4, z * k + 2.5); deco(U.pole, 2.4, .15, 5.4, x, 2.6, z * k);
+  }
+  [[-3.5, 25], [3.5, 33], [-3.5, 56], [3.5, 65]].forEach(([dx, z], n) => cover(3, X + dx * k, z * k, true, n));
+  for (const [dx, z] of [[-4, 37], [4, 51]]) { cover(0, X + dx * k, z * k, false); cover(1, X - dx * k * .2, (z + (z < 45 ? -4 : 4)) * k, false); }
+}
 const baseDecorate = decorate;
-decorate = function (i, api) { return i === UZH ? uzhgorod(api) : baseDecorate(i, api); };
+decorate = function (i, api) { return i === CITY ? undefined : baseDecorate(i, api); };
 
 // плашка в лобби и список комнаты
 const thumbsBefore = buildLobbyMaps;
-function uzhThumb() {
+function cityThumb() {
   const c = document.createElement('canvas'); c.width = c.height = 116; const g = c.getContext('2d');
-  g.fillStyle = '#8d9a6a'; g.fillRect(0, 0, 116, 116); g.fillStyle = '#2b7fa8'; g.fillRect(52, 22, 12, 72); g.fillStyle = '#d8cdb8'; g.fillRect(44, 52, 28, 12);
-  g.fillStyle = '#c96f58'; for (const [x, y, w, h] of LAYOUTS[UZH].b) g.fillRect(x * 4, y * 4, w * 4, h * 4);
+  g.fillStyle = '#777a7c'; g.fillRect(0, 0, 116, 116); g.fillStyle = '#2b2e32'; g.fillRect(49, 0, 18, 116); for (const y of [16, 55, 91]) g.fillRect(0, y, 116, 10);
+  g.fillStyle = '#e8e8e0'; for (let y = 4; y < 116; y += 10) g.fillRect(57, y, 2, 5);
+  g.fillStyle = '#b5a999'; for (const [x, y, w, h] of LAYOUTS[CITY].b) g.fillRect(x * 4, y * 4, w * 4, h * 4);
   g.font = 'bold 18px Verdana'; g.fillStyle = '#ff9d00'; g.fillText('A', 16, 22); g.fillStyle = '#00d2ff'; g.fillText('B', 88, 22); return c.toDataURL();
 }
 buildLobbyMaps = function () {
   thumbsBefore();
-  $('lobbyMaps').insertAdjacentHTML('beforeend', `<figure><img src="${uzhThumb()}" alt="">Ужгород</figure>`);
+  $('lobbyMaps').insertAdjacentHTML('beforeend', `<figure><img src="${cityThumb()}" alt="">Город</figure>`);
   $('chosenMapName').textContent = 'Локация: Случайная из 7 карт';
 };
 buildLobbyMaps();
-if ($('roomMap') && !$('roomMap').querySelector('option[value="6"]')) $('roomMap').add(new Option('Ужгород', String(UZH)));
+if ($('roomMap')) { const o = $('roomMap').querySelector('option[value="6"]'); if (o) o.textContent = 'Город'; else $('roomMap').add(new Option('Город', String(CITY))); }
 
 // ======================= МАСШТАБ ×2 ПО ГОРИЗОНТАЛИ =======================
 let big = false, bigId = -1;
@@ -109,7 +151,22 @@ function scaleWorld() {
   textureScale(2);
   scene.fog.near *= 1.8; scene.fog.far *= 1.8; cam.far = 600; cam.updateProjectionMatrix();
   sun.position.set(40, 110, 50); sun.target.position.set(87, 0, 87); Object.assign(sun.shadow.camera, { left: -125, right: 125, top: 125, bottom: -125, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
+  if (bigId === CITY) dressCity(2);
   buildNav();
+  addCover();
+  buildNav();
+}
+// укрытия на открытых местах: берём только достижимые точки с запасом для прохода; расстановка одинакова у всех
+function addCover() {
+  const points = [...spawns[0], ...spawns[1]], marks = Object.values(sites).flat(), placed = [];
+  const nodes = [...NAV.values()].filter(n => n.y < .1).map(n => ({ n, near: marks.some(([x, z]) => { const d = Math.hypot(n.x - x, n.z - z); return d > 6 && d < 20; }), order: (n.c * 73 + n.r * 151) % 97 }))
+    .sort((a, b) => b.near - a.near || a.order - b.order);
+  for (const { n, near } of nodes) {
+    if (placed.length >= 40) break;
+    if (points.some(([x, z]) => Math.hypot(n.x - x, n.z - z) < 24) || marks.some(([x, z]) => Math.hypot(n.x - x, n.z - z) < 4)) continue;
+    if (placed.some(([x, z]) => Math.hypot(n.x - x, n.z - z) < (near ? 9 : 14)) || obstacle(n.x, n.z, 0, 4, 3)) continue;
+    cover(placed.length % 4, n.x, n.z, (n.c + n.r) % 2 === 0, placed.length); placed.push([n.x, n.z]);
+  }
 }
 function textureScale(x) { if (wallM.map) { wallM.map.repeat.x = x; wallM.map.needsUpdate = true; } }
 function bucketKeys(b, fn) { for (let c = (b.a[0] - .35) / S | 0; c <= ((b.b[0] + .35) / S | 0); c++) for (let r = (b.a[2] - .35) / S | 0; r <= ((b.b[2] + .35) / S | 0); r++) fn(c * 100 + r); }
@@ -139,7 +196,8 @@ loadMap = function (i) {
   removeVehicles(); textureScale(1);
   if (groundM.map?.userData?.base) groundM.map.repeat.copy(groundM.map.userData.base);
   cam.far = 200; cam.updateProjectionMatrix();
-  baseLoad(i); big = false; bigId = i;
+  dressed = false; bigId = i;
+  baseLoad(i); big = false;
 };
 
 // ======================= ТЕХНИКА =======================
@@ -208,16 +266,29 @@ function removeVehicles() {
   for (const v of vehicles) { setSolid(v, false); scene.remove(v.model); v.model.traverse(o => o.geometry?.dispose()); }
   vehicles.length = 0;
 }
+// парковка в 14–22 м от центра команды в сторону центра карты, не ближе 10 м к любой точке появления
+function parkingSpot(cx, cz, ahead, side, r) {
+  const points = [...spawns[0], ...spawns[1]];
+  const ok = (x, z) => points.every(([px, pz]) => Math.hypot(x - px, z - pz) >= 10 + r)
+    && !obstacle(x, z, 0, r + .6, 3) && !vehicles.some(v => Math.hypot(v.x - x, v.z - z) < 6)
+    && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => !obstacle(x + a * 4, z + b * 4, 0, r, 3)).length >= 2;
+  for (const [min, max] of [[14, 22], [10, 45]]) for (const turn of [0, .35, -.35, .7, -.7, 1.1, -1.1, 1.6, -1.6, 2.3, -2.3, Math.PI]) for (let d = min; d <= max; d += 2) {
+    const a = ahead + side + turn, x = cx - Math.sin(a) * d, z = cz - Math.cos(a) * d;
+    if (ok(x, z)) return [x, z];
+  }
+  return null;
+}
 function spawnVehicles() {
   removeVehicles();
   if (!big || online() || selectedMode === 'aim') return;
   for (const team of [0, 1]) {
     if (!spawns[team].length) continue;
     const cx = spawns[team].reduce((a, s) => a + s[0], 0) / spawns[team].length, cz = spawns[team].reduce((a, s) => a + s[1], 0) / spawns[team].length;
+    const ahead = Math.atan2(cx - MAP[0].length * S / 2, cz - MAP.length * S / 2);
     for (const type of ['jeep', 'btr']) {
-      const v = buildVehicle(type, team), spot = freeSpot(cx, cz, radius(v));
+      const v = buildVehicle(type, team), spot = parkingSpot(cx, cz, ahead, type === 'jeep' ? .4 : -.4, radius(v));
       if (!spot) continue;
-      Object.assign(v, { x: spot[0], z: spot[1], y: 0, yaw: team ? Math.PI : 0, speed: 0, hp: type === 'jeep' ? 80 : 150, dead: false, smoke: 0 });
+      Object.assign(v, { x: spot[0], z: spot[1], y: 0, yaw: ahead, speed: 0, hp: type === 'jeep' ? 80 : 150, dead: false, smoke: 0, aimYaw: ahead, aimPitch: 0 });
       v.model.position.set(v.x, 0, v.z); v.model.rotation.y = v.yaw; scene.add(v.model); vehicles.push(v); setSolid(v, true);
     }
   }
@@ -245,13 +316,16 @@ function hurtVehicle(v, amount) {
 const near = () => me.alive && !driving ? vehicles.find(v => !v.dead && Math.hypot(v.x - me.x, v.z - me.z) < radius(v) + 2.6 && Math.abs(v.y - me.y) < 2) : null;
 function enter(v) {
   if (window.fpv?.fly) return;
-  driving = v; v.speed = 0; setSolid(v, false); down = false; zoom = 0; me.yaw = v.yaw; me.pitch = -.15;
+  driving = v; v.speed = 0; setSolid(v, false); down = false; zoom = 0; me.yaw = v.yaw; me.pitch = -.08; baseFov = cam.fov;
+  if (v.turret) { v.aimYaw = v.yaw; v.aimPitch = 0; }
   document.body.classList.add('bw-drive');
   ensureAudio();
   if (AC) { const gain = AC.createGain(), filter = AC.createBiquadFilter(), osc = AC.createOscillator(); gain.gain.value = .09; filter.type = 'lowpass'; filter.frequency.value = 420; osc.type = 'sawtooth'; osc.connect(filter); filter.connect(gain); gain.connect(AC.destination); osc.start(); engine = { osc, gain }; }
 }
 function leave(silent) {
   const v = driving; if (!v) return;
+  if (v.turret) v.turret.visible = true;
+  cam.fov = baseFov; cam.updateProjectionMatrix();
   driving = null; firing = false; document.body.classList.remove('bw-drive');
   if (engine) { engine.osc.stop(); engine.gain.disconnect(); engine = null; }
   // выходим с той стороны, где свободно
@@ -267,12 +341,32 @@ function leave(silent) {
 const tracers = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, 1), new THREE.MeshBasicMaterial({ color: 0xffc44d })); m.visible = false; scene.add(m); return { m, life: 0 }; });
 let tracerNext = 0;
 function rayVehicle(o, d, v) { return slab(o, d, [v.x - radius(v), v.y, v.z - radius(v)], [v.x + radius(v), v.y + heightOf(v), v.z + radius(v)]); }
+let camView = 3, baseFov = 0;
+const lookDir = () => { const c = Math.cos(me.pitch); return [-Math.sin(me.yaw) * c, Math.sin(me.pitch), -Math.cos(me.yaw) * c]; };
+const barrelPivot = (v, yaw) => [v.x - Math.sin(v.yaw) * .5 - Math.sin(yaw) * .55, v.y + 2.57, v.z - Math.cos(v.yaw) * .5 - Math.cos(yaw) * .55];
+// ближайшее попадание по лучу: стены, враги, вражеская техника
+function trace(v, o, d, max) {
+  let best = Math.min(max, wallDist(o, d)), hit = null, target = null;
+  for (const q of actors) if (q !== me && q.alive && q.team !== me.team) { const t = slab(o, d, [q.x - .5, q.y, q.z - .5], [q.x + .5, q.y + 1.9, q.z + .5]); if (t < best) { best = t; hit = q; } }
+  for (const other of vehicles) if (other !== v && !other.dead && other.team !== me.team) { const t = rayVehicle(o, d, other); if (t < best) { best = t; target = other; hit = null; } }
+  return { best, hit, target };
+}
+// точка под перекрестием: луч из камеры, начиная уже за своей машиной
+function aimPoint(v) {
+  const d = lookDir(), skip = Math.max(0, (v.x - cam.position.x) * d[0] + (v.y + 2.5 - cam.position.y) * d[1] + (v.z - cam.position.z) * d[2]);
+  const o = [cam.position.x + d[0] * skip, cam.position.y + d[1] * skip, cam.position.z + d[2] * skip], { best } = trace(v, o, d, 150);
+  return o.map((x, i) => x + d[i] * best);
+}
+function aimTurret(v, dt) {
+  const t = aimPoint(v), p = barrelPivot(v, v.aimYaw), dx = t[0] - p[0], dy = t[1] - p[1], dz = t[2] - p[2], k = 1 - Math.exp(-14 * dt);
+  const turn = Math.atan2(-dx, -dz) - v.aimYaw;
+  v.aimYaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+  v.aimPitch += (Math.max(-.3, Math.min(.7, Math.atan2(dy, Math.hypot(dx, dz)))) - v.aimPitch) * k;
+}
 function machineGun(v) {
-  const c = Math.cos(me.pitch + .12), dir = [-Math.sin(me.yaw) * c, Math.sin(me.pitch + .12), -Math.cos(me.yaw) * c];
-  const o = [v.x - Math.sin(me.yaw) * 2.4, v.y + 2.57, v.z - Math.cos(me.yaw) * 2.4];
-  let best = Math.min(120, wallDist(o, dir)), hit = null, target = null;
-  for (const q of actors) if (q !== me && q.alive && q.team !== me.team) { const t = slab(o, dir, [q.x - .5, q.y, q.z - .5], [q.x + .5, q.y + 1.9, q.z + .5]); if (t < best) { best = t; hit = q; } }
-  for (const other of vehicles) if (other !== v && !other.dead && other.team !== me.team) { const t = rayVehicle(o, dir, other); if (t < best) { best = t; target = other; hit = null; } }
+  const c = Math.cos(v.aimPitch), p = barrelPivot(v, v.aimYaw), o = [p[0] - Math.sin(v.aimYaw) * c * 1.82, p[1] + Math.sin(v.aimPitch) * 1.82, p[2] - Math.cos(v.aimYaw) * c * 1.82];
+  const aim = aimPoint(v), delta = aim.map((x, i) => x - o[i]), len = Math.hypot(...delta) || 1, dir = delta.map(x => x / len);
+  const { best, hit, target } = trace(v, o, dir, len + .3);
   const end = o.map((x, i) => x + dir[i] * best), tr = tracers[tracerNext++ % tracers.length];
   tr.m.position.set((o[0] + end[0]) / 2, (o[1] + end[1]) / 2, (o[2] + end[2]) / 2); tr.m.lookAt(...end); tr.m.scale.z = best; tr.m.visible = true; tr.life = .05;
   if (hit) { damage(hit, 28, me, { name: 'Пулемёт БТР', reward: 300 }, false); particle(...end, 0xaa1111, 4); }
@@ -296,6 +390,7 @@ function drive(dt) {
   v.y += (groundAt(v.x, v.z, v.y) - v.y) * Math.min(1, dt * 14);
   if (Math.abs(v.speed) > 6) for (const q of actors) if (q !== me && q.alive && q.team !== me.team && Math.hypot(q.x - v.x, q.z - v.z) < r + .3 && Math.abs(q.y - v.y) < 1.5) damage(q, 200, me, { name: 'Таран', reward: 300 }, false);
   me.x = v.x; me.z = v.z; me.y = v.y; me.vx = me.vz = me.vy = 0;
+  if (v.turret) aimTurret(v, dt);
   gunTimer -= dt;
   if (firing && v.type === 'btr' && gunTimer <= 0) { gunTimer = .13; machineGun(v); }
   if (engine) engine.osc.frequency.value = (jeep ? 70 : 45) + Math.abs(v.speed) * (jeep ? 7 : 5);
@@ -303,8 +398,11 @@ function drive(dt) {
 
 // ======================= ПЕРЕХВАТЫ =======================
 document.head.insertAdjacentHTML('beforeend', `<style>#bwHint{display:none;position:fixed;left:50%;top:66%;transform:translateX(-50%);z-index:11;pointer-events:none;background:#08161add;border-bottom:3px solid #ff9d00;color:#eef;padding:8px 16px;font-weight:bold;white-space:nowrap}
-body.bw-drive #gun,body.bw-drive #pickHint{visibility:hidden}#tVeh{right:308px;bottom:76px;display:none}</style>`);
-document.body.insertAdjacentHTML('beforeend', '<div id="bwHint"></div>');
+body.bw-drive #gun,body.bw-drive #pickHint{visibility:hidden}#tVeh{right:308px;bottom:76px;display:none}#tView{right:308px;bottom:142px;display:none}#tFire2{right:392px;bottom:76px;display:none}
+#bwSight{display:none;position:fixed;left:50%;top:50%;width:28px;height:28px;transform:translate(-50%,-50%);z-index:10;pointer-events:none;background:linear-gradient(#7f7,#7f7) center/2px 100% no-repeat,linear-gradient(#7f7,#7f7) center/100% 2px no-repeat}
+#bwSight.on{display:block}#bwSight.optic{display:block;width:60vmin;height:60vmin;border:2px solid #7f7;border-radius:50%;box-shadow:0 0 0 100vmax #000a;background:linear-gradient(#7f7,#7f7) center/1px 70% no-repeat,linear-gradient(#7f7,#7f7) center/70% 1px no-repeat,repeating-linear-gradient(90deg,#7f7 0 1px,transparent 1px 5vmin) center/50% 10px no-repeat}</style>`);
+document.body.insertAdjacentHTML('beforeend', '<div id="bwHint"></div><div id="bwSight"></div>');
+const toggleView = () => { if (driving) camView = camView === 3 ? 1 : 3; };
 const HELD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC', 'ControlLeft', 'KeyE'];
 const baseUpdate = update;
 update = function (dt) {
@@ -336,17 +434,29 @@ draw = function () {
     if (v.dead) continue;
     v.model.position.set(v.x, v.y, v.z); v.model.rotation.y = v.yaw;
     for (const w of v.wheels) w.rotation.x -= v.speed * .03;
-    if (v === driving && v.turret) { v.turret.rotation.y = me.yaw - v.yaw; v.barrel.rotation.x = Math.max(-.2, Math.min(.5, me.pitch + .12)); }
+    if (v.turret) { v.turret.rotation.y = v.aimYaw - v.yaw; v.barrel.rotation.x = v.aimPitch; }
   }
   const v = driving, close = phase !== 'menu' && !window.fpv?.fly ? near() : null, hint = $('bwHint');
   if (v) {
-    const dist = v.type === 'jeep' ? 7 : 9.5, c = Math.cos(me.pitch), back = [Math.sin(me.yaw) * c, -Math.sin(me.pitch) + .22, Math.cos(me.yaw) * c], o = [v.x, v.y + 3, v.z];
-    const len = Math.hypot(...back), dir = back.map(x => x / len), room = Math.max(2.5, Math.min(dist, wallDist(o, dir) - .4));
-    P.set(o[0] + dir[0] * room, Math.max(.5, o[1] + dir[1] * room), o[2] + dir[2] * room);
-    cam.position.lerp(P, .3); cam.rotation.set(me.pitch, me.yaw, 0); vm.visible = false;
+    const jeep = v.type === 'jeep', fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+    if (camView === 1) {
+      if (jeep) cam.position.set(v.x - rx * .45 - fx * .2, v.y + 2.12, v.z - rz * .45 - fz * .2);
+      else { const p = barrelPivot(v, v.aimYaw); cam.position.set(p[0], v.y + 3, p[2]); }
+    } else {
+      const d = lookDir(), sx = Math.cos(me.yaw), sz = -Math.sin(me.yaw), side = jeep ? 1.2 : 1.8;
+      const o = [v.x + sx * side, v.y + (jeep ? 3.4 : 4.2), v.z + sz * side], back = d.map(x => -x);
+      const room = Math.max(2.5, Math.min(jeep ? 7 : 9.5, wallDist(o, back) - .4));
+      cam.position.set(o[0] + back[0] * room, Math.max(.5, o[1] + back[1] * room), o[2] + back[2] * room);
+    }
+    if (v.turret) v.turret.visible = camView !== 1;
+    const fov = camView === 1 && !jeep ? 48 : baseFov;
+    if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    cam.rotation.set(me.pitch, me.yaw, 0); vm.visible = false;
   }
+  $('bwSight').className = v ? (camView === 1 && v.type === 'btr' ? 'optic' : 'on') : '';
+  for (const b of [viewButton, fireButton]) if (b) b.style.display = v && (b === viewButton || v.type === 'btr') ? 'block' : 'none';
   hint.style.display = v || close ? 'block' : 'none';
-  if (v) { hint.style.top = '84%'; hint.textContent = `${v.type === 'jeep' ? 'Джип' : 'БТР'} · прочность ${Math.ceil(v.hp)} · ${Math.round(Math.abs(v.speed) * 3.6)} км/ч · [E] выйти${v.type === 'btr' ? ' · ЛКМ огонь' : ''}`; }
+  if (v) { hint.style.top = '84%'; hint.textContent = `${v.type === 'jeep' ? 'Джип' : 'БТР'} · прочность ${Math.ceil(v.hp)} · ${Math.round(Math.abs(v.speed) * 3.6)} км/ч · [C] вид · [E] выйти${v.type === 'btr' ? ' · ЛКМ огонь' : ''}`; }
   else if (close) { hint.style.top = '66%'; hint.textContent = '[E] СЕСТЬ В ТРАНСПОРТ'; }
   if (touchButton) touchButton.style.display = v || close ? 'block' : 'none';
 };
@@ -354,14 +464,23 @@ function useVehicle() { if (driving) { leave(false); return true; } const v = ne
 addEventListener('keydown', e => {
   if (phase === 'menu') return;
   if (e.code === 'KeyE') { if (e.repeat ? driving : useVehicle()) { e.preventDefault(); e.stopImmediatePropagation(); delete keys.KeyE; } }
+  else if (e.code === 'KeyC' && driving) { if (!e.repeat) toggleView(); e.preventDefault(); e.stopImmediatePropagation(); }
   else if (driving && /^(Digit\d|KeyR|KeyB|KeyF|KeyG|KeyL|KeyT)$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 addEventListener('mousedown', e => { if (!driving || pauseOpen || document.pointerLockElement !== cv) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.button === 0) firing = true; }, true);
 addEventListener('mouseup', () => { firing = false; }, true);
-let touchButton = null;
+let touchButton = null, viewButton = null, fireButton = null;
 if ($('mobileHud')) {
   touchButton = document.createElement('button'); touchButton.className = 'tb'; touchButton.id = 'tVeh'; touchButton.textContent = 'АВТО';
   touchButton.addEventListener('touchstart', e => { e.preventDefault(); useVehicle(); }, { passive: false }); $('mobileHud').append(touchButton);
+  const make = (id, text, start, end) => {
+    const b = document.createElement('button'); b.className = 'tb'; b.id = id; b.textContent = text;
+    b.addEventListener('touchstart', e => { e.preventDefault(); start(); }, { passive: false });
+    for (const type of ['touchend', 'touchcancel']) b.addEventListener(type, () => end?.());
+    $('mobileHud').append(b); return b;
+  };
+  viewButton = make('tView', 'ВИД', toggleView);
+  fireButton = make('tFire2', 'ОГОНЬ', () => { firing = true; }, () => { firing = false; });
 }
 const previousAllowed = window.fpvAllowed;
 window.fpvAllowed = () => !driving && (previousAllowed ? previousAllowed() : !online());
@@ -392,9 +511,10 @@ startRound = function () {
   const want = selectedMode !== 'aim';
   if (want !== big || bigId !== mapId) { loadMap(mapId); if (want) { big = true; scaleWorld(); } }
   baseStart();
+  if (!want && mapId === CITY && !dressed) { dressCity(1); buildNav(); }
   if (big) spawnVehicles();
 };
 const baseExit = exitToMenu;
-exitToMenu = function () { removeVehicles(); big = false; bigId = -1; baseExit(); $('bwHint').style.display = 'none'; };
+exitToMenu = function () { removeVehicles(); big = false; bigId = -1; baseExit(); $('bwHint').style.display = 'none'; $('bwSight').className = ''; };
 $('toMenu').onclick = () => exitToMenu();
 })();
