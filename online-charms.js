@@ -12,7 +12,7 @@ document.head.append(el('style', '', `
 .oc-strip:after{content:'';position:absolute;left:50%;top:0;bottom:0;width:3px;background:#ff9d00}
 .oc-track{display:flex}.oc-card{flex:0 0 140px;height:130px;box-sizing:border-box;padding:6px;border:1px solid #334650;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:bold;font-size:12px}
 .oc-card img{width:90px;height:90px}.oc-art{width:100%;max-height:120px;object-fit:contain}
-#ocMap canvas{width:min(94vw,80vh);height:min(94vw,80vh);border:2px solid #2fbf8f;opacity:.93}#tMap{right:392px;bottom:208px}`));
+#ocMap canvas{width:min(94vw,80vh);height:min(94vw,80vh);border:2px solid #2fbf8f;opacity:.93}#tMap{left:14px;top:220px;right:auto;bottom:auto}`));
 
 // ======================= 1. РУЛЕТКА МАТЧА =======================
 const roll = el('div'); roll.id = 'ocRoll'; document.body.append(roll);
