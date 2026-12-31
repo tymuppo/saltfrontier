@@ -102,8 +102,7 @@ function charmModel(i) {
 let hung = null;
 const baseView = viewModel;
 viewModel = function () {
-  if (hung) { hung.removeFromParent(); hung.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); hung = null; }
-  const id = profile.charm, i = id - OFFSET;
+  if (hung) { hung.parent?.remove(hung); hung.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); hung = null; }
   if (!CHARM_ITEMS[i]) return baseView.apply(this, arguments);
   profile.charm = 0;
   try { baseView.apply(this, arguments); } finally { profile.charm = id; }
