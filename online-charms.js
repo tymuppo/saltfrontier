@@ -62,8 +62,9 @@ const CHARM_ITEMS = [null,
   ['Соляной кристалл', 'common', 45, '#dff6ff'], ['Золотая пуля', 'uncommon', 32, '#f2bd2c'], ['Череп разведчика', 'rare', 15, '#e8e2cf'],
   ['Тактическая мини-граната', 'epic', 6, '#566b37'], ['Неоновый дрон', 'legendary', 1.6, '#ff2fd0'], ['Мифическая Корона Рубежа', 'mythic', .4, '#ffd23a']
 ].map(a => a && { name: a[0], rarity: a[1], chance: a[2], color: a[3] });
-const OFFSET = CHARMS.length - 1; // брелок i хранится как profile.charm = OFFSET + i
-CHARM_ITEMS.slice(1).forEach(c => CHARMS.push(typeof CHARMS[0] === 'string' ? c.name : Array.isArray(CHARMS[0]) ? [c.name, ...CHARMS[0].slice(1)] : { ...CHARMS[0], name: c.name }));
+const CHARM_MAP = typeof CHARMS === 'object' && CHARMS ? CHARMS : (window.CHARMS = {});
+const OFFSET = Array.isArray(CHARM_MAP) ? CHARM_MAP.length - 1 : Object.keys(CHARM_MAP).length;
+CHARM_ITEMS.slice(1).forEach((c, idx) => { CHARM_MAP[OFFSET + idx + 1] = c.name; });
 const rarity = id => RARITIES.find(r => r.id === id);
 const art = [];
 function preview(i) {
