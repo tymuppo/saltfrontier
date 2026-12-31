@@ -12,11 +12,11 @@ document.head.append(el('style', '', `
 .oc-strip:after{content:'';position:absolute;left:50%;top:0;bottom:0;width:3px;background:#ff9d00}
 .oc-track{display:flex}.oc-card{flex:0 0 140px;height:130px;box-sizing:border-box;padding:6px;border:1px solid #334650;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:bold;font-size:12px}
 .oc-card img{width:90px;height:90px}.oc-art{width:100%;max-height:120px;object-fit:contain}
-#ocMap canvas{width:min(94vw,80vh);height:min(94vw,80vh);border:2px solid #2fbf8f;opacity:.93}#tMap{left:14px;top:220px;right:auto;bottom:auto}`));
+#ocMap canvas{width:min(94vw,80vh);height:min(94vw,80vh);border:2px solid #2fbf8f;opacity:.93}#tMap{right:392px;bottom:208px}`));
 
 // ======================= 1. РУЛЕТКА МАТЧА =======================
 const roll = el('div'); roll.id = 'ocRoll'; document.body.append(roll);
-const MODES = [['casual', '💣 Закладка бомбы 5×5'], ['dm', '☠ Бой насмерть'], ['gungame', '🔫 Гонка вооружений']];
+const MODES = [['1v1', '⚔ Дуэль 1×1'], ['2v2', '👥 Бой 2×2'], ['casual', '💣 Закладка бомбы 5×5'], ['dm', '☠ Бой насмерть'], ['gungame', '🔫 Гонка вооружений']];
 let timers = [];
 const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 function stopRoll() { timers.forEach(clearTimeout); timers = []; roll.classList.remove('open'); }
@@ -32,7 +32,7 @@ function showRoll(m, done) {
   const thumbs = [...document.querySelectorAll('#lobbyMaps img')].map(i => i.src);
   const strips = [
     strip(7, m.mapId, i => { const c = el('div', 'oc-card'), img = el('img'); if (thumbs[i]) img.src = thumbs[i]; c.append(img, el('span', '', MAP_NAMES[i])); return c; }),
-    strip(3, MODES.findIndex(x => x[0] === m.mode), i => el('div', 'oc-card', MODES[i][1]))
+    strip(MODES.length, Math.max(0, MODES.findIndex(x => x[0] === m.mode)), i => el('div', 'oc-card', MODES[i][1]))
   ];
   const start = performance.now();
   const tick = () => {
@@ -50,7 +50,7 @@ function showRoll(m, done) {
 }
 const baseFound = on.match_found;
 on.match_found = m => {
-  if (m.isPrivate || !MODES.some(x => x[0] === m.mode)) return baseFound(m);
+  if (m.isPrivate === true) return baseFound(m);
   showRoll(m, () => baseFound(m));
 };
 const baseOver = on.match_over;
@@ -62,9 +62,8 @@ const CHARM_ITEMS = [null,
   ['Соляной кристалл', 'common', 45, '#dff6ff'], ['Золотая пуля', 'uncommon', 32, '#f2bd2c'], ['Череп разведчика', 'rare', 15, '#e8e2cf'],
   ['Тактическая мини-граната', 'epic', 6, '#566b37'], ['Неоновый дрон', 'legendary', 1.6, '#ff2fd0'], ['Мифическая Корона Рубежа', 'mythic', .4, '#ffd23a']
 ].map(a => a && { name: a[0], rarity: a[1], chance: a[2], color: a[3] });
-const CHARM_MAP = typeof CHARMS === 'object' && CHARMS ? CHARMS : (window.CHARMS = {});
-const OFFSET = Array.isArray(CHARM_MAP) ? CHARM_MAP.length - 1 : Object.keys(CHARM_MAP).length;
-CHARM_ITEMS.slice(1).forEach((c, idx) => { CHARM_MAP[OFFSET + idx + 1] = c.name; });
+const OFFSET = CHARMS.length - 1; // брелок i хранится как profile.charm = OFFSET + i
+CHARM_ITEMS.slice(1).forEach(c => CHARMS.push(typeof CHARMS[0] === 'string' ? c.name : Array.isArray(CHARMS[0]) ? [c.name, ...CHARMS[0].slice(1)] : { ...CHARMS[0], name: c.name }));
 const rarity = id => RARITIES.find(r => r.id === id);
 const art = [];
 function preview(i) {
@@ -102,17 +101,17 @@ function charmModel(i) {
 let hung = null;
 const baseView = viewModel;
 viewModel = function () {
-  if (hung) { hung.parent?.remove(hung); hung.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); hung = null; }
-  const id = Number(profile.charm) || 0, i = id - OFFSET;
-  baseView.apply(this, arguments);
-  if (CHARM_ITEMS[i] && typeof vm !== 'undefined' && vm) {
-    hung = charmModel(i);
-    hung.position.set(-.04, -.04, -.28);
-    hung.scale.setScalar(1.4);
-    vm.add(hung);
-  }
+  if (hung) { hung.removeFromParent(); hung.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); hung = null; }
+  const id = profile.charm, i = id - OFFSET;
+  if (!CHARM_ITEMS[i]) return baseView.apply(this, arguments);
+  profile.charm = 0;
+  try { baseView.apply(this, arguments); } finally { profile.charm = id; }
+  vm.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(vm);
+  hung = charmModel(i);
+  if (!box.isEmpty()) hung.position.copy(vm.worldToLocal(box.getCenter(new THREE.Vector3())));
+  hung.position.x -= .06; hung.scale.setScalar(1.4); vm.add(hung);
 };
-
 function drop() {
   let n = Math.random() * 100, i = 1;
   while (i < 6 && (n -= CHARM_ITEMS[i].chance) >= 0) i++;
@@ -254,5 +253,158 @@ startRound = function () { netBomb = null; spotted.clear(); baseStart(); initial
 const baseExit = exitToMenu;
 exitToMenu = function () { stopRoll(); toggleMap(false); baseExit(); };
 $('toMenu').onclick = () => exitToMenu();
+// ======================= ТУРЕЛЬ, МИНЫ И САЛЮТ =======================
+{
+const offlineOnly = () => !net.match && selectedMode !== 'gungame' && selectedMode !== 'aim';
+let turretStock = 0, mineStock = 0, turret = null;
+const mines = [], bursts = [];
+const std = o => new THREE.MeshStandardMaterial(o);
+const metal = std({ color: 0x4a555c, metalness: .8, roughness: .35 }), olive = std({ color: 0x55602f, roughness: .7 }), red = new THREE.MeshBasicMaterial({ color: 0xff2020 });
+const beamMat = new THREE.LineBasicMaterial({ color: 0xff2020, transparent: true, opacity: .75 });
+const beam = (a, b) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a), new THREE.Vector3(...b)]), beamMat); l.frustumCulled = false; return l; };
+const part = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+const enemies = () => actors.filter(q => q.alive && q.team !== me.team);
+const sight = (from, q) => { const v = [q.x - from[0], q.y + 1.1 - from[1], q.z - from[2]], d = Math.hypot(...v); return d && wallDist(from, v.map(x => x / d)) >= d - .4 ? d : 0; };
+function removeTurret() { if (!turret) return; scene.remove(turret.group, turret.laser); turret.group.traverse(o => o.geometry?.dispose()); turret.laser.geometry.dispose(); turret = null; }
+function removeMine(m) { scene.remove(m.group, m.laser); m.group.traverse(o => o.geometry?.dispose()); m.laser.geometry.dispose(); mines.splice(mines.indexOf(m), 1); }
+function clearGear() { removeTurret(); [...mines].forEach(removeMine); for (const b of bursts.splice(0)) { scene.remove(b.points); b.points.geometry.dispose(); b.points.material.dispose(); } }
+
+function placeTurret() {
+  if (!turretStock || !me.alive || phase !== 'live') return;
+  const x = me.x - Math.sin(me.yaw) * 1.3, z = me.z - Math.cos(me.yaw) * 1.3, chest = [me.x, me.y + 1, me.z];
+  if (wallDist(chest, [-Math.sin(me.yaw), 0, -Math.cos(me.yaw)]) < 1.6) return say('Здесь мало места для турели', 1.5);
+  removeTurret(); turretStock--;
+  const group = new THREE.Group(), head = new THREE.Group();
+  for (let i = 0; i < 3; i++) { const leg = part(group, new THREE.CylinderGeometry(.035, .045, .95, 8), metal, Math.sin(i * 2.09) * .25, .4, Math.cos(i * 2.09) * .25); leg.rotation.set(-Math.cos(i * 2.09) * .55, 0, Math.sin(i * 2.09) * .55); }
+  head.position.y = .9; group.add(head);
+  part(head, new THREE.BoxGeometry(.36, .26, .46), olive, 0, 0, 0); part(head, new THREE.BoxGeometry(.18, .2, .26), metal, .27, -.02, .05);
+  for (const px of [-.06, .06]) part(head, new THREE.CylinderGeometry(.028, .028, .6, 10), metal, px, .02, -.5).rotation.x = Math.PI / 2;
+  part(head, new THREE.SphereGeometry(.035, 8, 8), red, 0, .16, -.2);
+  group.position.set(x, me.y, z); head.rotation.y = me.yaw;
+  const laser = beam([x, me.y + .9, z], [x, me.y + .9, z]); scene.add(group, laser);
+  turret = { group, head, laser, x, y: me.y, z, facing: me.yaw, hp: 80, shot: 0, threat: .5 };
+  uiTone(700, .15);
+}
+function hurtTurret(amount) {
+  if (!turret) return;
+  turret.hp -= amount; particle(turret.x, turret.y + 1, turret.z, 0xffcc44, 4, 4, .25, .05);
+  if (turret.hp <= 0) { particle(turret.x, turret.y + .9, turret.z, 0xff7a1a, 30, 9, .7, .14); snd(80, .6, .5, 1, turret); removeTurret(); say('Турель уничтожена', 1.5); }
+}
+function placeMine() {
+  if (!mineStock || !me.alive || phase !== 'live') return;
+  if (mines.length >= 3) return say('Не больше трёх растяжек', 1.5);
+  mineStock--;
+  // луч идёт вправо от бойца, поперёк прохода
+  const dir = [Math.cos(me.yaw), 0, -Math.sin(me.yaw)], y = me.y + .35, len = Math.max(.8, Math.min(5, wallDist([me.x, y, me.z], dir)));
+  const group = new THREE.Group();
+  part(group, new THREE.BoxGeometry(.3, .2, .16), olive, 0, .2, 0); part(group, new THREE.CylinderGeometry(.015, .015, .25, 6), metal, 0, .05, 0); part(group, new THREE.SphereGeometry(.028, 8, 8), red, .08, .32, 0);
+  group.position.set(me.x, me.y, me.z); group.rotation.y = me.yaw;
+  const end = [me.x + dir[0] * len, y, me.z + dir[2] * len], laser = beam([me.x, y, me.z], end); scene.add(group, laser);
+  mines.push({ group, laser, x: me.x, y: me.y, z: me.z, ex: end[0], ez: end[2], arm: 1.2 });
+  uiTone(500, .12);
+}
+function blow(m) {
+  const x = (m.x + m.ex) / 2, z = (m.z + m.ez) / 2, y = m.y + .5;
+  removeMine(m);
+  for (const q of enemies()) { const d = Math.hypot(q.x - x, q.z - z); if (d < 4.5 && Math.abs(q.y - m.y) < 2.5) damage(q, 150 * (1 - d / 7), me, { name: 'Мина-растяжка', reward: 300 }, false); }
+  window.destroyAt?.(x, y, z, 2.5);
+  particle(x, y, z, 0xffaa22, 40, 12, .7, .16); particle(x, y, z, 0x333333, 20, 5, 1.2, .3); snd(55, 1.1, .8, 1, { x, z });
+}
+
+const baseShopG = shop;
+shop = function () {
+  baseShopG();
+  if (!offlineOnly()) return;
+  for (const [text, price, owned, buy] of [
+    [turretStock ? 'Авто-турель куплена · клавиша T' : 'Авто-турель (1200 CR) · T', 1200, turretStock > 0, () => turretStock++],
+    [`Мина-растяжка (500 CR) · H · в запасе ${mineStock}`, 500, mineStock >= 3, () => mineStock++]]) {
+    const b = el('button', '', text); b.style.cssText = 'display:block;width:100%;margin-top:8px';
+    b.disabled = owned || me.money < price;
+    b.onclick = () => { if (me.money < price) return; me.money -= price; buy(); uiTone(800, .1); shop(); };
+    $('buy').append(b);
+  }
+};
+addEventListener('keydown', e => {
+  if (phase === 'menu' || e.repeat || buying || pauseOpen || !offlineOnly()) return;
+  if (e.code === 'KeyT' && turretStock) { e.preventDefault(); e.stopImmediatePropagation(); placeTurret(); } // без турели T по-прежнему рисует граффити
+  else if (e.code === 'KeyH' && mineStock) { e.preventDefault(); placeMine(); }
+}, true);
+if ($('mobileHud')) {
+  const b = el('button', 'tb', 'МИНА'); b.id = 'tMine'; b.style.cssText = 'right:308px;bottom:208px';
+  b.addEventListener('touchstart', e => { e.preventDefault(); placeMine(); }, { passive: false }); $('mobileHud').append(b);
+}
+
+const baseUpdateG = update;
+update = function (dt) {
+  baseUpdateG(dt);
+  if (phase !== 'live') return;
+  if (turret) {
+    const t = turret, from = [t.x, t.y + .95, t.z];
+    let target = null, best = 22;
+    for (const q of enemies()) {
+      const angle = Math.atan2(t.x - q.x, t.z - q.z), off = Math.abs(Math.atan2(Math.sin(angle - t.facing), Math.cos(angle - t.facing)));
+      const d = off < 1.25 ? sight(from, q) : 0;
+      if (d && d < best) { best = d; target = q; }
+    }
+    const want = target ? Math.atan2(t.x - target.x, t.z - target.z) : t.facing + Math.sin(T * 1.3) * 1.2;
+    t.head.rotation.y += Math.atan2(Math.sin(want - t.head.rotation.y), Math.cos(want - t.head.rotation.y)) * Math.min(1, dt * 7);
+    const dir = [-Math.sin(t.head.rotation.y), 0, -Math.cos(t.head.rotation.y)];
+    const end = target ? [target.x, target.y + 1.1, target.z] : from.map((v, i) => v + dir[i] * Math.min(22, wallDist(from, dir)));
+    const p = t.laser.geometry.attributes.position.array; p.set([...from, ...end]); t.laser.geometry.attributes.position.needsUpdate = true;
+    if (target && (t.shot -= dt) <= 0) {
+      t.shot = .25; snd(260, .1, .25, 1, t); particle(...from.map((v, i) => v + dir[i] * .8), 0xffcc44, 2, 2, .08, .08);
+      if (Math.random() < .75) damage(target, 12, me, { name: 'Авто-турель', reward: 300 }, false);
+    }
+    if ((t.threat -= dt) <= 0) {
+      t.threat = .6;
+      for (const q of enemies()) { const d = q.bot ? sight(from, q) : 0; if (d && d < 30 && Math.random() < .25) { q.yaw = Math.atan2(q.x - t.x, q.z - t.z); hurtTurret(10); if (!turret) break; } }
+    }
+  }
+  for (const m of [...mines]) {
+    m.arm -= dt; if (m.arm > 0) continue;
+    const sx = m.ex - m.x, sz = m.ez - m.z, len2 = sx * sx + sz * sz;
+    if (enemies().some(q => { const s = Math.max(0, Math.min(1, ((q.x - m.x) * sx + (q.z - m.z) * sz) / len2)); return Math.abs(q.y - m.y) < 1.5 && Math.hypot(q.x - m.x - sx * s, q.z - m.z - sz * s) < .45; })) blow(m);
+  }
+};
+const baseExplodeG = explode;
+explode = function (n) { const [x, , z] = n.pos; baseExplodeG(n); if (turret && n.type === 0 && n.p !== me && Math.hypot(turret.x - x, turret.z - z) < 5) hurtTurret(80); };
+
+// салют: собственные искры, потому что после конца матча обычные частицы игры замирают
+let party = 0, nextShot = 0, wasOver = false, last = performance.now();
+const victory = () => score[0] > score[1] || /Победа/.test($('msg').textContent) ||
+  ($('ggEnd')?.style.display === 'flex' && /Победа/.test($('ggTitle').textContent)) || ($('dmEnd')?.classList.contains('open') && /победа/i.test($('dmTitle').textContent));
+function launch() {
+  const ahead = 24 + Math.random() * 18, side = (Math.random() - .5) * 30;
+  const x = me.x - Math.sin(me.yaw) * ahead + Math.cos(me.yaw) * side, z = me.z - Math.cos(me.yaw) * ahead - Math.sin(me.yaw) * side, y = 16 + Math.random() * 14;
+  const count = 120, pos = new Float32Array(count * 3), vel = [];
+  for (let i = 0; i < count; i++) { pos.set([x, y, z], i * 3); const a = Math.random() * 6.283, b = Math.acos(Math.random() * 2 - 1), v = 5 + Math.random() * 5; vel.push([Math.sin(b) * Math.cos(a) * v, Math.cos(b) * v, Math.sin(b) * Math.sin(a) * v]); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const colors = [0xff4d4d, 0xffd23a, 0x4dff88, 0x3ad0ff, 0xd56bff, 0xff8a2a];
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: colors[Math.random() * colors.length | 0], size: .5, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  points.frustumCulled = false; scene.add(points); bursts.push({ points, vel, life: 1.8 });
+  snd(110 + Math.random() * 90, .5, .4, 1);
+}
+const baseDrawG = draw;
+draw = function () {
+  baseDrawG();
+  const now = performance.now(), dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (phase === 'over' && !wasOver && victory()) { party = 10; nextShot = 0; }
+  wasOver = phase === 'over';
+  if (party > 0 && phase === 'over') { party -= dt; if ((nextShot -= dt) <= 0) { nextShot = .35 + Math.random() * .3; launch(); } }
+  for (let i = bursts.length; i--;) {
+    const b = bursts[i], p = b.points.geometry.attributes.position.array;
+    b.life -= dt;
+    b.vel.forEach((v, j) => { v[1] -= 4 * dt; p[j * 3] += v[0] * dt; p[j * 3 + 1] += v[1] * dt; p[j * 3 + 2] += v[2] * dt; v[0] *= .98; v[2] *= .98; });
+    b.points.geometry.attributes.position.needsUpdate = true; b.points.material.opacity = Math.max(0, Math.min(1, b.life));
+    if (b.life <= 0) { scene.remove(b.points); b.points.geometry.dispose(); b.points.material.dispose(); bursts.splice(i, 1); }
+  }
+};
+const baseStartG = startRound;
+startRound = function () { if (round === 0) turretStock = mineStock = 0; party = 0; clearGear(); baseStartG(); };
+const baseExitG = exitToMenu;
+exitToMenu = function () { party = 0; turretStock = mineStock = 0; clearGear(); baseExitG(); };
+$('toMenu').onclick = () => exitToMenu();
+}
+
 renderCases(); renderInventory();
 })();

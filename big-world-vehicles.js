@@ -48,16 +48,55 @@ function dressCity(k) {
     for (let x = 4; x < far; x += 5) if (Math.abs(x - X) > 8 * k) flat(U.paint, 2.6, .18, x, z * k, .045);
     for (const s of [-1, 1]) for (let x = X - 6 * k; x <= X + 6 * k; x += 1.4) flat(U.paint, .7, 3, x, z * k + s * (3.5 * k + 2), .05);
   }
-  // дома на кварталах: этажи, окна, подъезды и вывески
-  const windows = [[], []];
-  const win = (x, y, z, w, d) => windows[Math.random() < .4 ? 1 : 0].push([x, y, z, w, d]);
+  // многоэтажки: три этажа и крыша, каждая стена и плита — отдельный разрушаемый блок
   LAYOUTS[CITY].b.forEach(([c, r, w, h], n) => {
-    const x0 = c * S * k, x1 = (c + w) * S * k, z0 = r * S * k, z1 = (r + h) * S * k, top = [13, 16, 11, 14][n];
-    block(U.facade[n], x0 - .05, 3.4, z0 - .05, x1 + .05, top, z1 + .05);
-    deco(U.dark, x1 - x0 + .6, .4, z1 - z0 + .6, (x0 + x1) / 2, top + .2, (z0 + z1) / 2);
-    for (let y = 1.9; y < top - .8; y += 2.7) {
-      for (let x = x0 + 1.8; x < x1 - 1; x += 3) for (const z of [z0 - .09, z1 + .09]) win(x, y, z, 1.4, .08);
-      for (let z = z0 + 1.8; z < z1 - 1; z += 3) for (const x of [x0 - .09, x1 + .09]) win(x, y, z, .08, 1.4);
+    const cell = S * k, x0 = c * cell, x1 = (c + w) * cell, z0 = r * cell, z1 = (r + h) * cell;
+    // убираем прежние второй этаж, крышу и окна: вместо них строим этажи заново
+    const within = (x, z) => x > x0 - .7 && x < x1 + .7 && z > z0 - .7 && z < z1 + .7;
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const b = boxes[i];
+      if (b.a[1] < 3.35 || !within((b.a[0] + b.b[0]) / 2, (b.a[2] + b.b[2]) / 2)) continue;
+      boxes.splice(i, 1); removeFromBuckets(b);
+      if (b.glass && b.mesh) { b.mesh.visible = false; const g = glass.indexOf(b); if (g >= 0) glass.splice(g, 1); }
+    }
+    const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3();
+    for (const o of world.children) {
+      if (!o.isInstancedMesh) continue;
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, matrix); matrix.decompose(position, turn, size);
+        if (size.x && position.y > 3.5 && within(position.x, position.z)) { o.setMatrixAt(i, matrix.makeScale(0, 0, 0)); o.instanceMatrix.needsUpdate = true; }
+      }
+    }
+    const walls = [], floors = [], steps = [];
+    const solid = (list, ax, ay, az, bx, by, bz) => { list.push([ax, ay, az, bx, by, bz]); const b = { a: [ax, ay, az], b: [bx, by, bz] }; boxes.push(b); addToBuckets(b); };
+    const levels = [3.4, 6.6, 9.8]; // второй и третий этажи, крыша
+    // лестницы: 1→2 уже есть вдоль северной стены; 2→3 вдоль южной; 3→крыша снова вдоль северной
+    const flight = (from, row) => {
+      for (let s = 0; s < 10; s++) { const x = x0 + cell + s * cell * .2; solid(steps, x, from, row * cell + .4, x + cell * .2, from + .32 * (s + 1), (row + 1) * cell - .1); }
+    };
+    flight(3.4, r + h - 1); flight(6.6, r);
+    for (const [level, holeRow] of [[6.6, r + h - 1], [9.8, r]]) {
+      for (let row = r; row < r + h; row++) for (let col = c; col < c + w; col++) {
+        if (row === holeRow && (col === c + 1 || col === c + 2)) continue;
+        solid(floors, col * cell, level - .2, row * cell, (col + 1) * cell, level, (row + 1) * cell);
+      }
+    }
+    // сегмент наружной стены: два простенка, подоконник и перемычка; проём открыт для стрельбы
+    const segment = (alongX, start, line, level, parapet) => {
+      const part = (t0, t1, y0, y1) => alongX ? solid(walls, start + t0, level + y0, line - .18, start + t1, level + y1, line + .18) : solid(walls, line - .18, level + y0, start + t0, line + .18, level + y1, start + t1);
+      if (parapet) { part(0, cell / 2, 0, 1); part(cell / 2, cell, 0, 1); return; }
+      const pier = cell * .22;
+      part(0, pier, 0, 3); part(cell - pier, cell, 0, 3); part(pier, cell - pier, 0, 1); part(pier, cell - pier, 2.4, 3);
+    };
+    for (const level of levels) {
+      const roof = level === 9.8;
+      for (let col = c; col < c + w; col++) for (const line of [z0, z1]) segment(true, col * cell, line, level, roof);
+      for (let row = r; row < r + h; row++) for (const line of [x0, x1]) segment(false, row * cell, line, level, roof);
+    }
+    for (const [list, material] of [[walls, U.facade[n]], [floors, U.concrete], [steps, U.wood]]) {
+      const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, list.length);
+      list.forEach(([ax, ay, az, bx, by, bz], i) => mesh.setMatrixAt(i, matrix.makeScale(bx - ax, by - ay, bz - az).setPosition((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2)));
+      mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; world.add(mesh);
     }
     const front = (x0 + x1) / 2 < X ? 1 : -1, wx = front > 0 ? x1 : x0, mz = (z0 + z1) / 2;
     deco(U.dark, .16, 2.5, 2, wx + front * .15, 1.25, mz); deco(U.concrete, 1.4, .18, 3, wx + front * .6, 2.75, mz);
@@ -70,11 +109,6 @@ function dressCity(k) {
       block(U.wood, bx - .35, 0, mz + dz - 1, bx + .35, .5, mz + dz + 1); deco(U.wood, .12, .6, 2, bx - front * .35, .8, mz + dz);
       deco(U.pole, .14, 4.4, .14, bx, 2.2, mz + dz * 1.6); deco(U.lit, .5, .18, .5, bx, 4.45, mz + dz * 1.6);
     }
-  });
-  const M = new THREE.Matrix4(), unit = new THREE.BoxGeometry(1, 1, 1);
-  windows.forEach((list, i) => {
-    const mesh = new THREE.InstancedMesh(unit, i ? U.lit : U.glass, list.length);
-    list.forEach(([x, y, z, w, d], n) => mesh.setMatrixAt(n, M.makeScale(w, 1.3, d).setPosition(x, y, z))); world.add(mesh);
   });
   // надземный переход: низ 3.7 м, под ним проходят БТР и FPV-дрон
   const Z = 43.5 * k, half = 6.5 * k, H = 4;
@@ -478,7 +512,7 @@ draw = function () {
     cam.rotation.set(me.pitch, me.yaw, 0); vm.visible = false;
   }
   $('bwSight').className = v ? (camView === 1 && v.type === 'btr' ? 'optic' : 'on') : '';
-  for (const b of [viewButton, fireButton, skillButton]) if (b) b.style.display = v && (b !== fireButton || v.type === 'btr') ? 'block' : 'none';
+  for (const b of [viewButton, fireButton]) if (b) b.style.display = v && (b === viewButton || v.type === 'btr') ? 'block' : 'none';
   if (driving && !v) { hint.style.top = '84%'; hint.textContent = 'Пассажир · [E] выйти'; }
   hint.style.display = driving || close ? 'block' : 'none';
   if (v) { hint.style.top = '84%'; hint.textContent = `${v.type === 'jeep' ? 'Джип' : 'БТР'} · прочность ${Math.ceil(v.hp)} · ${Math.round(Math.abs(v.speed) * 3.6)} км/ч · [C] вид · [E] выйти${v.type === 'btr' ? ' · ЛКМ огонь · [G] дым' : ' · [Shift] нитро'}`; }
@@ -496,7 +530,7 @@ addEventListener('keydown', e => {
 }, true);
 addEventListener('mousedown', e => { if (!driving || (me.seat === 'pas' && driving.type === 'jeep') || pauseOpen || document.pointerLockElement !== cv) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.button === 0) firing = true; }, true);
 addEventListener('mouseup', () => { firing = false; }, true);
-let touchButton = null, viewButton = null, fireButton = null, skillButton = null;
+let touchButton = null, viewButton = null, fireButton = null;
 if ($('mobileHud')) {
   touchButton = document.createElement('button'); touchButton.className = 'tb'; touchButton.id = 'tVeh'; touchButton.textContent = 'АВТО';
   touchButton.addEventListener('touchstart', e => { e.preventDefault(); useVehicle(); }, { passive: false }); $('mobileHud').append(touchButton);
@@ -507,11 +541,9 @@ if ($('mobileHud')) {
     $('mobileHud').append(b); return b;
   };
   viewButton = make('tView', 'ВИД', toggleView);
-  skillButton = make('tSkill', 'СПЕЦ', () => { if (driving) for (const code of ['ShiftLeft', 'KeyG']) dispatchEvent(new KeyboardEvent('keydown', { code })); });
-  skillButton.style.cssText = 'right:16px;bottom:210px;display:none';
+  make('tSkill', 'СПЕЦ', () => { for (const code of ['ShiftLeft', 'KeyG']) dispatchEvent(new KeyboardEvent('keydown', { code })); }).style.cssText = 'right:392px;bottom:142px';
   fireButton = make('tFire2', 'ОГОНЬ', () => { firing = true; }, () => { firing = false; });
 }
-
 const previousAllowed = window.fpvAllowed;
 window.fpvAllowed = () => !driving && !gg() && (previousAllowed ? previousAllowed() : !online());
 const previousBoom = window.fpvOnBoom;
