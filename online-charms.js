@@ -331,7 +331,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyH' && mineStock) { e.preventDefault(); placeMine(); }
 }, true);
 if ($('mobileHud')) {
-  const b = el('button', 'tb', 'МИНА'); b.id = 'tMine'; b.style.cssText = 'right:308px;bottom:208px';
+ const b = el('button', 'tb', 'МИНА'); b.id = 'tMine'; b.style.cssText = 'left:14px;top:276px;right:auto;bottom:auto';
   b.addEventListener('touchstart', e => { e.preventDefault(); placeMine(); }, { passive: false }); $('mobileHud').append(b);
 }
 
