@@ -478,7 +478,7 @@ draw = function () {
     cam.rotation.set(me.pitch, me.yaw, 0); vm.visible = false;
   }
   $('bwSight').className = v ? (camView === 1 && v.type === 'btr' ? 'optic' : 'on') : '';
-  for (const b of [viewButton, fireButton]) if (b) b.style.display = v && (b === viewButton || v.type === 'btr') ? 'block' : 'none';
+  for (const b of [viewButton, fireButton, skillButton]) if (b) b.style.display = v && (b !== fireButton || v.type === 'btr') ? 'block' : 'none';
   if (driving && !v) { hint.style.top = '84%'; hint.textContent = 'Пассажир · [E] выйти'; }
   hint.style.display = driving || close ? 'block' : 'none';
   if (v) { hint.style.top = '84%'; hint.textContent = `${v.type === 'jeep' ? 'Джип' : 'БТР'} · прочность ${Math.ceil(v.hp)} · ${Math.round(Math.abs(v.speed) * 3.6)} км/ч · [C] вид · [E] выйти${v.type === 'btr' ? ' · ЛКМ огонь · [G] дым' : ' · [Shift] нитро'}`; }
@@ -496,7 +496,7 @@ addEventListener('keydown', e => {
 }, true);
 addEventListener('mousedown', e => { if (!driving || (me.seat === 'pas' && driving.type === 'jeep') || pauseOpen || document.pointerLockElement !== cv) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.button === 0) firing = true; }, true);
 addEventListener('mouseup', () => { firing = false; }, true);
-let touchButton = null, viewButton = null, fireButton = null;
+let touchButton = null, viewButton = null, fireButton = null, skillButton = null;
 if ($('mobileHud')) {
   touchButton = document.createElement('button'); touchButton.className = 'tb'; touchButton.id = 'tVeh'; touchButton.textContent = 'АВТО';
   touchButton.addEventListener('touchstart', e => { e.preventDefault(); useVehicle(); }, { passive: false }); $('mobileHud').append(touchButton);
@@ -507,9 +507,11 @@ if ($('mobileHud')) {
     $('mobileHud').append(b); return b;
   };
   viewButton = make('tView', 'ВИД', toggleView);
-  make('tSkill', 'СПЕЦ', () => { for (const code of ['ShiftLeft', 'KeyG']) dispatchEvent(new KeyboardEvent('keydown', { code })); }).style.cssText = 'right:392px;bottom:142px';
+  skillButton = make('tSkill', 'СПЕЦ', () => { if (driving) for (const code of ['ShiftLeft', 'KeyG']) dispatchEvent(new KeyboardEvent('keydown', { code })); });
+  skillButton.style.cssText = 'right:16px;bottom:210px;display:none';
   fireButton = make('tFire2', 'ОГОНЬ', () => { firing = true; }, () => { firing = false; });
 }
+
 const previousAllowed = window.fpvAllowed;
 window.fpvAllowed = () => !driving && !gg() && (previousAllowed ? previousAllowed() : !online());
 const previousBoom = window.fpvOnBoom;
