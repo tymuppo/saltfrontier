@@ -278,9 +278,14 @@ function parkingSpot(cx, cz, ahead, side, r) {
   }
   return null;
 }
+const MSG = 'В Гонке вооружений техника и дроны отключены';
+let cfg = { big: true, veh: true }, firstRound = false, offBig = true, jobs = [], botDrone = null, droneAt = 0, nitro = 0, nitroCd = 0, smokeCd = 0, netT = 0;
+try { offBig = localStorage.getItem('saltBigMap') !== '0'; } catch (e) {}
+const gg = () => selectedMode === 'gungame';
+const busy = v => v.bot || v.drv || v.pas || driving === v;
 function spawnVehicles() {
   removeVehicles();
-  if (!big || online() || selectedMode === 'aim') return;
+  if (!big || gg() || selectedMode === 'aim' || (online() && !cfg.veh)) return;
   for (const team of [0, 1]) {
     if (!spawns[team].length) continue;
     const cx = spawns[team].reduce((a, s) => a + s[0], 0) / spawns[team].length, cz = spawns[team].reduce((a, s) => a + s[1], 0) / spawns[team].length;
@@ -288,7 +293,7 @@ function spawnVehicles() {
     for (const type of ['jeep', 'btr']) {
       const v = buildVehicle(type, team), spot = parkingSpot(cx, cz, ahead, type === 'jeep' ? .4 : -.4, radius(v));
       if (!spot) continue;
-      Object.assign(v, { x: spot[0], z: spot[1], y: 0, yaw: ahead, speed: 0, hp: type === 'jeep' ? 80 : 150, dead: false, smoke: 0, aimYaw: ahead, aimPitch: 0 });
+      Object.assign(v, { id: team * 2 + (type === 'btr' ? 1 : 0), smoke2: 0, x: spot[0], z: spot[1], y: 0, yaw: ahead, speed: 0, hp: type === 'jeep' ? 80 : 150, dead: false, smoke: 0, aimYaw: ahead, aimPitch: 0 });
       v.model.position.set(v.x, 0, v.z); v.model.rotation.y = v.yaw; scene.add(v.model); vehicles.push(v); setSolid(v, true);
     }
   }
@@ -296,8 +301,11 @@ function spawnVehicles() {
 const chunkGeo = new THREE.BoxGeometry(1, 1, 1), chunkMat = std({ color: 0x1b1b1b, roughness: .8, metalness: .5 });
 function hurtVehicle(v, amount) {
   if (v.dead) return;
+  if (online()) return void send({ type: 'veh_hit', i: v.id, dmg: amount });
   v.hp -= amount;
-  if (v.hp > 0) return;
+  if (v.hp <= 0) boom(v);
+}
+function boom(v) {
   v.dead = true; v.hp = 0;
   const driven = driving === v;
   if (driven) leave(true);
@@ -310,14 +318,19 @@ function hurtVehicle(v, amount) {
     const m = new THREE.Mesh(chunkGeo, chunkMat); m.scale.set(.15 + Math.random() * .5, .05 + Math.random() * .2, .15 + Math.random() * .5); m.position.set(v.x, v.y + 1.5, v.z); scene.add(m);
     wreckage.push({ m, vx: (Math.random() - .5) * 16, vy: 4 + Math.random() * 9, vz: (Math.random() - .5) * 16, life: 12 });
   }
-  for (const q of actors) { const d = Math.hypot(q.x - v.x, q.z - v.z); if (q !== me && q.alive && d < 5) damage(q, 120 * (1 - d / 6), me, { name: 'Взрыв техники' }, false); }
+  for (const q of actors) { const d = Math.hypot(q.x - v.x, q.z - v.z); if (!online() && q !== me && q.alive && d < 5) damage(q, 120 * (1 - d / 6), me, { name: 'Взрыв техники' }, false); }
   if (driven) damage(me, 60, null, { name: 'Взрыв техники' }, false);
 }
-const near = () => me.alive && !driving ? vehicles.find(v => !v.dead && Math.hypot(v.x - me.x, v.z - me.z) < radius(v) + 2.6 && Math.abs(v.y - me.y) < 2) : null;
-function enter(v) {
+const near = () => me.alive && !driving ? vehicles.find(v => !v.dead && v.team === me.team && Math.hypot(v.x - me.x, v.z - me.z) < radius(v) + 2.6 && Math.abs(v.y - me.y) < 2) : null;
+function enter(v, seat) {
   if (window.fpv?.fly) return;
-  driving = v; v.speed = 0; setSolid(v, false); down = false; zoom = 0; me.yaw = v.yaw; me.pitch = -.08; baseFov = cam.fov;
+  if (!seat) {
+    if (online()) return void send({ type: 'veh_seat', i: v.id, on: true });
+    seat = v.bot ? 'pas' : 'drv';
+  }
+  driving = v; me.seat = seat; if (seat === 'drv') v.speed = 0; setSolid(v, false); down = false; zoom = 0; me.yaw = v.yaw; me.pitch = -.08; baseFov = cam.fov;
   if (v.turret) { v.aimYaw = v.yaw; v.aimPitch = 0; }
+  if (seat === 'pas') return;
   document.body.classList.add('bw-drive');
   ensureAudio();
   if (AC) { const gain = AC.createGain(), filter = AC.createBiquadFilter(), osc = AC.createOscillator(); gain.gain.value = .09; filter.type = 'lowpass'; filter.frequency.value = 420; osc.type = 'sawtooth'; osc.connect(filter); filter.connect(gain); gain.connect(AC.destination); osc.start(); engine = { osc, gain }; }
@@ -326,7 +339,7 @@ function leave(silent) {
   const v = driving; if (!v) return;
   if (v.turret) v.turret.visible = true;
   cam.fov = baseFov; cam.updateProjectionMatrix();
-  driving = null; firing = false; document.body.classList.remove('bw-drive');
+  driving = null; firing = false; if (online()) send({ type: 'veh_seat', i: v.id, on: false }); document.body.classList.remove('bw-drive');
   if (engine) { engine.osc.stop(); engine.gain.disconnect(); engine = null; }
   // выходим с той стороны, где свободно
   const side = radius(v) + 1;
@@ -334,8 +347,8 @@ function leave(silent) {
     const x = v.x + (Math.cos(v.yaw) * dx - Math.sin(v.yaw) * dz) * side, z = v.z - (Math.sin(v.yaw) * dx + Math.cos(v.yaw) * dz) * side;
     if (!obstacle(x, z, v.y, .4, 1.8)) { me.x = x; me.z = z; break; }
   }
-  me.y = v.y; me.vy = 0; v.speed = 0;
-  if (!v.dead) setSolid(v, true);
+  me.y = v.y; me.vy = 0; if (me.seat === 'drv') v.speed = 0;
+  if (!v.dead && !busy(v)) setSolid(v, true);
   if (!silent) snd(300, .1, .2);
 }
 const tracers = Array.from({ length: 16 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, 1), new THREE.MeshBasicMaterial({ color: 0xffc44d })); m.visible = false; scene.add(m); return { m, life: 0 }; });
@@ -347,8 +360,8 @@ const barrelPivot = (v, yaw) => [v.x - Math.sin(v.yaw) * .5 - Math.sin(yaw) * .5
 // ближайшее попадание по лучу: стены, враги, вражеская техника
 function trace(v, o, d, max) {
   let best = Math.min(max, wallDist(o, d)), hit = null, target = null;
-  for (const q of actors) if (q !== me && q.alive && q.team !== me.team) { const t = slab(o, d, [q.x - .5, q.y, q.z - .5], [q.x + .5, q.y + 1.9, q.z + .5]); if (t < best) { best = t; hit = q; } }
-  for (const other of vehicles) if (other !== v && !other.dead && other.team !== me.team) { const t = rayVehicle(o, d, other); if (t < best) { best = t; target = other; hit = null; } }
+  for (const q of actors) if (q.alive && q.team !== v.team) { const t = slab(o, d, [q.x - .5, q.y, q.z - .5], [q.x + .5, q.y + 1.9, q.z + .5]); if (t < best) { best = t; hit = q; } }
+  for (const other of vehicles) if (other !== v && !other.dead && other.team !== v.team) { const t = rayVehicle(o, d, other); if (t < best) { best = t; target = other; hit = null; } }
   return { best, hit, target };
 }
 // точка под перекрестием: луч из камеры, начиная уже за своей машиной
@@ -363,21 +376,23 @@ function aimTurret(v, dt) {
   v.aimYaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
   v.aimPitch += (Math.max(-.3, Math.min(.7, Math.atan2(dy, Math.hypot(dx, dz)))) - v.aimPitch) * k;
 }
-function machineGun(v) {
+function machineGun(v, by = me, at = null) {
   const c = Math.cos(v.aimPitch), p = barrelPivot(v, v.aimYaw), o = [p[0] - Math.sin(v.aimYaw) * c * 1.82, p[1] + Math.sin(v.aimPitch) * 1.82, p[2] - Math.cos(v.aimYaw) * c * 1.82];
-  const aim = aimPoint(v), delta = aim.map((x, i) => x - o[i]), len = Math.hypot(...delta) || 1, dir = delta.map(x => x / len);
+  const aim = at || aimPoint(v), delta = aim.map((x, i) => x - o[i]), len = Math.hypot(...delta) || 1, dir = delta.map(x => x / len);
   const { best, hit, target } = trace(v, o, dir, len + .3);
   const end = o.map((x, i) => x + dir[i] * best), tr = tracers[tracerNext++ % tracers.length];
   tr.m.position.set((o[0] + end[0]) / 2, (o[1] + end[1]) / 2, (o[2] + end[2]) / 2); tr.m.lookAt(...end); tr.m.scale.z = best; tr.m.visible = true; tr.life = .05;
-  if (hit) { damage(hit, 28, me, { name: 'Пулемёт БТР', reward: 300 }, false); particle(...end, 0xaa1111, 4); }
+  if (hit) { damage(hit, by === me ? 28 : 9, by, { name: 'Пулемёт БТР', reward: 300 }, false); particle(...end, 0xaa1111, 4); }
   else if (target) hurtVehicle(target, 2);
   else particle(...end, 0xbbb3a0, 3, 2, .3, .05);
-  snd(95, .12, .28, 1);
+  if (by === me) hitDrone(o, dir, best, 10);
+  snd(95, .12, .28, 1, { x: v.x, z: v.z });
 }
 function drive(dt) {
   const v = driving, jeep = v.type === 'jeep';
   const gas = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + (typeof joy !== 'undefined' ? joy.y : 0), steer = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (typeof joy !== 'undefined' ? joy.x : 0);
-  const max = jeep ? 19 : 12;
+  const max = (jeep ? 19 : 12) * (nitro > 0 ? 1.7 : 1);
+  if (nitro > 0) particle(v.x + Math.sin(v.yaw) * 2, v.y + .5, v.z + Math.cos(v.yaw) * 2, 0xffb020, 3, 5, .25, .05);
   v.speed += (Math.max(-.45, Math.min(1, gas)) * max - v.speed) * (1 - Math.exp(-(gas ? (jeep ? 1.6 : 1) : 2.2) * dt));
   const turn = steer * (jeep ? 1.9 : 1.25) * Math.max(-1, Math.min(1, v.speed / 5)) * dt;
   v.yaw -= turn; me.yaw -= turn;
@@ -392,7 +407,7 @@ function drive(dt) {
   me.x = v.x; me.z = v.z; me.y = v.y; me.vx = me.vz = me.vy = 0;
   if (v.turret) aimTurret(v, dt);
   gunTimer -= dt;
-  if (firing && v.type === 'btr' && gunTimer <= 0) { gunTimer = .13; machineGun(v); }
+  if (firing && v.type === 'btr' && gunTimer <= 0) { gunTimer = .13; machineGun(v); if (online()) send({ type: 'veh_shot', i: v.id, at: aimPoint(v) }); }
   if (engine) engine.osc.frequency.value = (jeep ? 70 : 45) + Math.abs(v.speed) * (jeep ? 7 : 5);
 }
 
@@ -403,7 +418,7 @@ body.bw-drive #gun,body.bw-drive #pickHint{visibility:hidden}#tVeh{right:308px;b
 #bwSight.on{display:block}#bwSight.optic{display:block;width:60vmin;height:60vmin;border:2px solid #7f7;border-radius:50%;box-shadow:0 0 0 100vmax #000a;background:linear-gradient(#7f7,#7f7) center/1px 70% no-repeat,linear-gradient(#7f7,#7f7) center/70% 1px no-repeat,repeating-linear-gradient(90deg,#7f7 0 1px,transparent 1px 5vmin) center/50% 10px no-repeat}</style>`);
 document.body.insertAdjacentHTML('beforeend', '<div id="bwHint"></div><div id="bwSight"></div>');
 const toggleView = () => { if (driving) camView = camView === 3 ? 1 : 3; };
-const HELD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC', 'ControlLeft', 'KeyE'];
+const HELD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyC', 'ControlLeft', 'KeyE', 'ShiftLeft', 'ShiftRight'];
 const baseUpdate = update;
 update = function (dt) {
   const was = phase;
@@ -411,12 +426,20 @@ update = function (dt) {
   else {
     const saved = {}; for (const code of HELD) { saved[code] = keys[code]; delete keys[code]; }
     let jx = 0, jy = 0; if (typeof joy !== 'undefined') { jx = joy.x; jy = joy.y; joy.x = joy.y = 0; }
-    down = false;
+    if (me.seat === 'drv' || driving.type !== 'jeep') down = false;
     try { baseUpdate(dt); } finally { for (const code of HELD) if (saved[code]) keys[code] = saved[code]; if (typeof joy !== 'undefined') { joy.x = jx; joy.y = jy; } }
-    if (driving) { if (!me.alive || phase === 'over') leave(true); else if (phase === 'live') drive(dt); }
+    if (driving) {
+      if (!me.alive || phase === 'over') leave(true);
+      else if (me.seat === 'pas') { const v = driving; me.x = v.x; me.z = v.z; me.y = v.y + (v.type === 'jeep' ? .55 : .9); me.vx = me.vy = me.vz = 0; }
+      else if (phase === 'live') drive(dt);
+    }
   }
   // на большой карте раунду с бомбой нужно больше времени
   if (was === 'freeze' && phase === 'live' && big && selectedMode === 'bomb' && !online()) timer = 180;
+  nitro -= dt; nitroCd -= dt; smokeCd -= dt;
+  for (const v of vehicles) if (v.smoke2 > 0 && !v.dead) { v.smoke2 -= dt; for (let k = 0; k < 3; k++) { const a = Math.random() * 7; particle(v.x + Math.cos(a) * 3.5, v.y + .5 + Math.random() * 2.5, v.z + Math.sin(a) * 3.5, 0xc4c8cc, 3, .6, 1.6, .7); } }
+  if (online() && driving && me.seat === 'drv' && (netT -= dt) <= 0) { const v = driving; netT = .07; send({ type: 'veh_state', i: v.id, x: v.x, y: v.y, z: v.z, yaw: v.yaw, speed: v.speed, aimYaw: v.aimYaw, aimPitch: v.aimPitch }); }
+  if (!online() && phase === 'live') { botCrews(dt); botDrones(dt); }
   const f = window.fpv?.fly;
   if (f && vehicles.some(v => !v.dead && v.team !== me.team && Math.hypot(v.x - f.x, v.z - f.z) < radius(v) + .4 && f.y < v.y + heightOf(v) + .4)) fpv.detonate();
   for (let i = wreckage.length; i--;) {
@@ -436,7 +459,8 @@ draw = function () {
     for (const w of v.wheels) w.rotation.x -= v.speed * .03;
     if (v.turret) { v.turret.rotation.y = v.aimYaw - v.yaw; v.barrel.rotation.x = v.aimPitch; }
   }
-  const v = driving, close = phase !== 'menu' && !window.fpv?.fly ? near() : null, hint = $('bwHint');
+  for (const j of jobs) if (j.in && j.q.mesh) j.q.mesh.visible = false;
+  const v = driving && me.seat === 'drv' ? driving : null, close = phase !== 'menu' && !window.fpv?.fly && !driving ? near() : null, hint = $('bwHint');
   if (v) {
     const jeep = v.type === 'jeep', fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
     if (camView === 1) {
@@ -455,19 +479,22 @@ draw = function () {
   }
   $('bwSight').className = v ? (camView === 1 && v.type === 'btr' ? 'optic' : 'on') : '';
   for (const b of [viewButton, fireButton]) if (b) b.style.display = v && (b === viewButton || v.type === 'btr') ? 'block' : 'none';
-  hint.style.display = v || close ? 'block' : 'none';
-  if (v) { hint.style.top = '84%'; hint.textContent = `${v.type === 'jeep' ? 'Джип' : 'БТР'} · прочность ${Math.ceil(v.hp)} · ${Math.round(Math.abs(v.speed) * 3.6)} км/ч · [C] вид · [E] выйти${v.type === 'btr' ? ' · ЛКМ огонь' : ''}`; }
+  if (driving && !v) { hint.style.top = '84%'; hint.textContent = 'Пассажир · [E] выйти'; }
+  hint.style.display = driving || close ? 'block' : 'none';
+  if (v) { hint.style.top = '84%'; hint.textContent = `${v.type === 'jeep' ? 'Джип' : 'БТР'} · прочность ${Math.ceil(v.hp)} · ${Math.round(Math.abs(v.speed) * 3.6)} км/ч · [C] вид · [E] выйти${v.type === 'btr' ? ' · ЛКМ огонь · [G] дым' : ' · [Shift] нитро'}`; }
   else if (close) { hint.style.top = '66%'; hint.textContent = '[E] СЕСТЬ В ТРАНСПОРТ'; }
-  if (touchButton) touchButton.style.display = v || close ? 'block' : 'none';
+  if (touchButton) touchButton.style.display = driving || close ? 'block' : 'none';
 };
 function useVehicle() { if (driving) { leave(false); return true; } const v = near(); if (v && !buying && !pauseOpen && phase !== 'menu') { enter(v); return true; } return false; }
 addEventListener('keydown', e => {
   if (phase === 'menu') return;
   if (e.code === 'KeyE') { if (e.repeat ? driving : useVehicle()) { e.preventDefault(); e.stopImmediatePropagation(); delete keys.KeyE; } }
   else if (e.code === 'KeyC' && driving) { if (!e.repeat) toggleView(); e.preventDefault(); e.stopImmediatePropagation(); }
-  else if (driving && /^(Digit\d|KeyR|KeyB|KeyF|KeyG|KeyL|KeyT)$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  else if (driving && me.seat === 'drv' && /^Shift/.test(e.code) && driving.type === 'jeep') { if (nitroCd <= 0) { nitro = 2; nitroCd = 8; } }
+  else if (driving && me.seat === 'drv' && e.code === 'KeyG' && driving.type === 'btr') { e.preventDefault(); e.stopImmediatePropagation(); if (smokeCd <= 0) { smokeCd = 15; driving.smoke2 = 6; if (online()) send({ type: 'veh_smoke', i: driving.id }); } }
+  else if (driving && (me.seat === 'drv' || driving.type !== 'jeep') && /^(Digit\d|KeyR|KeyB|KeyF|KeyG|KeyL|KeyT)$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
-addEventListener('mousedown', e => { if (!driving || pauseOpen || document.pointerLockElement !== cv) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.button === 0) firing = true; }, true);
+addEventListener('mousedown', e => { if (!driving || (me.seat === 'pas' && driving.type === 'jeep') || pauseOpen || document.pointerLockElement !== cv) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.button === 0) firing = true; }, true);
 addEventListener('mouseup', () => { firing = false; }, true);
 let touchButton = null, viewButton = null, fireButton = null;
 if ($('mobileHud')) {
@@ -480,10 +507,11 @@ if ($('mobileHud')) {
     $('mobileHud').append(b); return b;
   };
   viewButton = make('tView', 'ВИД', toggleView);
+  make('tSkill', 'СПЕЦ', () => { for (const code of ['ShiftLeft', 'KeyG']) dispatchEvent(new KeyboardEvent('keydown', { code })); }).style.cssText = 'right:392px;bottom:142px';
   fireButton = make('tFire2', 'ОГОНЬ', () => { firing = true; }, () => { firing = false; });
 }
 const previousAllowed = window.fpvAllowed;
-window.fpvAllowed = () => !driving && (previousAllowed ? previousAllowed() : !online());
+window.fpvAllowed = () => !driving && !gg() && (previousAllowed ? previousAllowed() : !online());
 const previousBoom = window.fpvOnBoom;
 window.fpvOnBoom = (x, y, z, destroyed) => { previousBoom?.(x, y, z, destroyed); for (const v of vehicles) if (v.team !== me.team && Math.hypot(v.x - x, v.z - z) < radius(v) + 3) hurtVehicle(v, 120); };
 const baseExplode = explode;
@@ -491,8 +519,14 @@ explode = function (n) {
   const [x, , z] = n.pos; baseExplode(n);
   if (n.type === 0) for (const v of vehicles) { const d = Math.max(0, Math.hypot(v.x - x, v.z - z) - radius(v)); if (d < 4) hurtVehicle(v, 100 * (1 - d / 6)); }
 };
+const baseSay = say;
+say = (t, d) => baseSay(gg() && /FPV/.test(t) ? MSG : t, d);
+addEventListener('keydown', e => { if (e.code === 'KeyV' && gg() && phase !== 'menu') say(MSG, 2); }, true);
+$('tFpv')?.addEventListener('touchstart', () => { if (gg()) say(MSG, 2); });
 const baseDamage = damage;
 damage = function (q, dmg, by, how, head) {
+  const j = jobs.find(j => j.q === q && j.in);
+  if (j) return hurtVehicle(j.v, dmg * (j.v.type === 'jeep' ? .12 : .03));
   if (q === me && driving) { hurtVehicle(driving, dmg * (driving.type === 'jeep' ? .12 : .03)); return; } // броня принимает попадания на себя
   baseDamage(q, dmg, by, how, head);
 };
@@ -501,20 +535,163 @@ fire = function (p) {
   const cd = p.cd, yaw = p.yaw, pitch = p.pitch;
   baseFire(p);
   const gun = p.guns?.[p.slot];
-  if (!gun?.id || p.cd === cd || p.cd <= 0 || !vehicles.length) return;
+  if (!gun?.id || p.cd === cd || p.cd <= 0 || (online() && p !== me)) return;
+  if (p === me) { const o = eye(p), c = Math.cos(pitch), d = [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]; hitDrone(o, d, wallDist(o, d), W[gun.id][2] / 3); }
   const o = eye(p), c = Math.cos(pitch), d = [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c], wall = wallDist(o, d);
-  for (const v of vehicles) if (!v.dead && v.team !== p.team && rayVehicle(o, d, v) < wall) { hurtVehicle(v, W[gun.id][2] * .03); particle(...o.map((a, i) => a + d[i] * rayVehicle(o, d, v)), 0xffcc44, 4, 4, .25, .04); break; }
+  for (const v of vehicles) if (!v.dead && v !== (p === me && driving) && v.team !== p.team && rayVehicle(o, d, v) < wall) { hurtVehicle(v, W[gun.id][2] * .03); particle(...o.map((a, i) => a + d[i] * rayVehicle(o, d, v)), 0xffcc44, 4, 4, .25, .04); break; }
 };
 const baseStart = startRound;
 startRound = function () {
-  removeVehicles();
-  const want = selectedMode !== 'aim';
+  removeVehicles(); resetBots();
+  const want = selectedMode !== 'aim' && (online() ? cfg.big : offBig);
   if (want !== big || bigId !== mapId) { loadMap(mapId); if (want) { big = true; scaleWorld(); } }
   baseStart();
   if (!want && mapId === CITY && !dressed) { dressCity(1); buildNav(); }
   if (big) spawnVehicles();
+  if (online() && firstRound && cfg.money) { me.money = cfg.money; if (buying) shop(); }
+  firstRound = false; droneAt = 25 + Math.random() * 10;
+  if (!online()) for (const team of [0, 1]) {
+    const bots = actors.filter(q => q.bot && q.team === team), list = vehicles.filter(v => v.team === team);
+    list.slice(0, Math.min(bots.length, 1 + (Math.random() < .5))).forEach((v, n) => jobs.push({ q: bots[n], v, x: bots[n].x, y: bots[n].y, z: bots[n].z, in: false, path: null, t: 0, gun: 0 }));
+  }
 };
 const baseExit = exitToMenu;
-exitToMenu = function () { removeVehicles(); big = false; bigId = -1; baseExit(); $('bwHint').style.display = 'none'; $('bwSight').className = ''; };
+exitToMenu = function () { removeVehicles(); resetBots(); cfg = { big: true, veh: true }; big = false; bigId = -1; baseExit(); $('bwHint').style.display = 'none'; $('bwSight').className = ''; };
 $('toMenu').onclick = () => exitToMenu();
+
+// ======================= БОТЫ: ТЕХНИКА =======================
+function route(from, to, r, h) {
+  let start = null, best = 1e9;
+  for (const n of NAV.values()) { const d = Math.hypot(n.x - from.x, n.z - from.z) + Math.abs(n.y - from.y) * 4; if (d < best) { best = d; start = n; } }
+  if (!start) return [];
+  const prev = new Map([[start, null]]), queue = [start]; let end = start; best = 1e9;
+  for (let i = 0; i < queue.length; i++) {
+    const n = queue[i], d = Math.hypot(n.x - to.x, n.z - to.z);
+    if (d < best) { best = d; end = n; if (d < 2) break; }
+    for (const m of n.to) if (!prev.has(m) && (!r || !obstacle(m.x, m.z, m.y, r, h))) { prev.set(m, n); queue.push(m); }
+  }
+  const path = []; for (let n = end; n; n = prev.get(n)) path.unshift(n);
+  return path;
+}
+const hidden = q => vehicles.some(v => v.smoke2 > 0 && Math.hypot(v.x - q.x, v.z - q.z) < 5);
+const enemyOf = q => actors.filter(e => e.alive && e.team !== q.team && !hidden(e)).sort((a, b) => Math.hypot(a.x - q.x, a.z - q.z) - Math.hypot(b.x - q.x, b.z - q.z));
+function botCrews(dt) {
+  for (const j of jobs) {
+    const { q, v } = j;
+    if (!q.alive || v.dead || (!j.in && v === driving)) { if (v.bot === q) { v.bot = null; v.speed = 0; if (!v.dead && !busy(v)) setSolid(v, true); } if (q.mesh && q.alive) q.mesh.visible = true; j.done = true; continue; }
+    j.t -= dt; q.cd = Math.max(q.cd, .5);
+    if (!j.in) {
+      if (!j.path || j.t <= 0) { j.path = route(j, v); j.t = 3; }
+      const n = j.path[0] || v, dx = n.x - j.x, dz = n.z - j.z, d = Math.hypot(dx, dz) || 1, f = { x: j.x, y: j.y, z: j.z, vy: 0 };
+      if (d < .8) j.path.shift();
+      move(f, dx / d * 5 * dt, dz / d * 5 * dt, dt); Object.assign(j, { x: f.x, y: f.y, z: f.z });
+      Object.assign(q, { x: f.x, y: f.y, z: f.z, yaw: Math.atan2(-dx, -dz) });
+      if (Math.hypot(v.x - q.x, v.z - q.z) < radius(v) + 1.8) { j.in = true; v.bot = q; setSolid(v, false); j.path = null; }
+      continue;
+    }
+    if (!j.path || j.t <= 0 || !j.path.length) {
+      const marks = [...Object.values(sites).flat().map(([x, z]) => ({ x, z })), { x: MAP[0].length * S / 2, z: MAP.length * S / 2 }];
+      if (!j.goal || Math.hypot(j.goal.x - v.x, j.goal.z - v.z) < 7) j.goal = marks[Math.random() * marks.length | 0];
+      j.path = route(v, j.goal, radius(v) * .65, heightOf(v)); j.t = 4;
+    }
+    const n = j.path[0];
+    if (n) {
+      const dx = n.x - v.x, dz = n.z - v.z, turn = Math.atan2(-dx, -dz) - v.yaw, a = Math.atan2(Math.sin(turn), Math.cos(turn));
+      v.yaw += Math.max(-2 * dt, Math.min(2 * dt, a)); v.speed = Math.abs(a) > 1 ? 2 : v.type === 'jeep' ? 9 : 6;
+      const nx = v.x - Math.sin(v.yaw) * v.speed * dt, nz = v.z - Math.cos(v.yaw) * v.speed * dt;
+      if (!obstacle(nx, nz, v.y, radius(v) * .6, heightOf(v))) { v.x = nx; v.z = nz; } else { v.x += Math.sign(dx) * 2 * dt; v.z += Math.sign(dz) * 2 * dt; }
+      v.y += (groundAt(v.x, v.z, v.y) - v.y) * Math.min(1, dt * 14);
+      if (Math.hypot(dx, dz) < 1.6) j.path.shift();
+    } else v.speed = 0;
+    Object.assign(q, { x: v.x, y: v.y, z: v.z });
+    if (v.turret) {
+      const e = enemyOf(q).find(e => Math.hypot(e.x - v.x, e.z - v.z) < 45 && sees(q, e));
+      v.aimYaw = e ? Math.atan2(v.x - e.x, v.z - e.z) : v.yaw; v.aimPitch = 0;
+      if (e && (j.gun -= dt) <= 0) { j.gun = .3; machineGun(v, q, [e.x + (Math.random() - .5) * 1.6, e.y + 1.1, e.z + (Math.random() - .5) * 1.6]); }
+    }
+  }
+  jobs = jobs.filter(j => !j.done);
+}
+// ======================= БОТЫ: FPV-ДРОНЫ =======================
+function resetBots() {
+  for (const j of jobs) if (j.q.mesh) j.q.mesh.visible = true;
+  jobs = []; dropDrone();
+}
+function dropDrone() { if (!botDrone) return; scene.remove(botDrone.m); botDrone.osc?.stop(); botDrone = null; }
+function botDrones(dt) {
+  if (gg() || selectedMode === 'aim' || !big || !window.fpv) return;
+  if (!botDrone) {
+    if ((droneAt -= dt) > 0) return;
+    droneAt = 25 + Math.random() * 10;
+    const list = actors.filter(q => q.bot && q.alive && q.team !== me.team && !jobs.some(j => j.q === q)), q = list[Math.random() * list.length | 0];
+    if (!q) return;
+    const links = fpv.drone.userData; fpv.drone.userData = {}; const m = fpv.drone.clone(true); fpv.drone.userData = links;
+    const led = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2020 })); led.position.y = .18; m.add(led); m.visible = true; scene.add(m);
+    botDrone = { q, m, led, x: q.x, y: q.y + 2.5, z: q.z, hp: 25, life: 18, hold: [q.x, q.z] };
+    ensureAudio();
+    if (AC) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = 190; g.gain.value = 0; o.connect(g); g.connect(AC.destination); o.start(); botDrone.osc = o; botDrone.gain = g; }
+    say('Внимание: вражеский FPV-дрон!', 2);
+  }
+  const d = botDrone, e = enemyOf(d.q)[0];
+  d.life -= dt;
+  if (d.q.alive) { [d.q.x, d.q.z] = d.hold; d.q.cd = Math.max(d.q.cd, .5); }
+  if (!e || d.life <= 0) return dropDrone();
+  const to = [e.x - d.x, e.y + 1.1 - d.y, e.z - d.z], len = Math.hypot(...to) || 1, dir = to.map(a => a / len);
+  if (len > 4 && wallDist([d.x, d.y, d.z], dir) < Math.min(len, 4)) d.y += 7 * dt;
+  else { d.x += dir[0] * 10 * dt; d.y += dir[1] * 10 * dt; d.z += dir[2] * 10 * dt; }
+  d.m.position.set(d.x, d.y, d.z); d.m.rotation.y = Math.atan2(-to[0], -to[2]); d.led.visible = performance.now() % 400 < 200;
+  if (d.gain) d.gain.gain.value = .12 * Math.max(0, 1 - Math.hypot(me.x - d.x, me.z - d.z) / 35);
+  if (len < 1.5) {
+    window.destroyAt?.(d.x, d.y, d.z, 2.5); particle(d.x, d.y, d.z, 0xffaa22, 40, 12, .7, .18); snd(55, 1.2, .8, 1, { x: d.x, z: d.z });
+    for (const v of vehicles) if (v.team !== d.q.team && Math.hypot(v.x - d.x, v.z - d.z) < radius(v) + 3) hurtVehicle(v, 90);
+    for (const t of actors) { const r = Math.hypot(t.x - d.x, t.z - d.z); if (t.alive && t.team !== d.q.team && r < 4) damage(t, 100 * (1 - r / 6), d.q, { name: 'FPV-дрон' }, false); }
+    dropDrone();
+  }
+}
+function hitDrone(o, d, max, dmg) {
+  const b = botDrone; if (!b) return;
+  const x = b.x - o[0], y = b.y - o[1], z = b.z - o[2], t = x * d[0] + y * d[1] + z * d[2];
+  if (t > 0 && t < max && Math.hypot(x - d[0] * t, y - d[1] * t, z - d[2] * t) < .55 && (b.hp -= dmg) <= 0) { particle(b.x, b.y, b.z, 0xffaa22, 20, 8, .5, .1); say('Дрон сбит!', 1.5); dropDrone(); }
+}
+
+// ======================= СЕТЬ =======================
+const byVeh = i => vehicles.find(v => v.id === i);
+on.veh_grant = m => { const v = byVeh(m.i); if (v && !v.dead && !driving) enter(v, m.seat); };
+on.veh_seats = m => { const v = byVeh(m.i); if (!v || v.dead) return; v.drv = m.drv; v.pas = m.pas; if (!m.drv) v.speed = 0; setSolid(v, !busy(v)); };
+on.veh_state = m => { const v = byVeh(m.i); if (v && !v.dead) for (const k of ['x', 'y', 'z', 'yaw', 'speed', 'aimYaw', 'aimPitch']) v[k] = m[k]; };
+on.veh_hp = m => { const v = byVeh(m.i); if (v) v.hp = m.hp; };
+on.veh_boom = m => { const v = byVeh(m.i); if (v && !v.dead) boom(v); };
+on.veh_smoke = m => { const v = byVeh(m.i); if (v) v.smoke2 = 6; };
+on.veh_shot = m => { const v = byVeh(m.i); if (!v) return; const p = barrelPivot(v, v.aimYaw), d = m.at.map((a, i) => a - p[i]), t = tracers[tracerNext++ % tracers.length]; t.m.position.set(...p.map((a, i) => a + d[i] / 2)); t.m.lookAt(...m.at); t.m.scale.z = Math.hypot(...d); t.m.visible = true; t.life = .05; snd(95, .12, .28, 1, { x: v.x, z: v.z }); };
+on.respawn = m => {
+  const q = m.self ? me : byId(m.id); if (!q) return;
+  q.alive = true; q.hp = 100; if (q.mesh) q.mesh.visible = !m.self;
+  if (m.self) { const list = spawns[q.team], [x, z] = list[Math.random() * list.length | 0]; Object.assign(q, { x, z, y: 0, vx: 0, vy: 0, vz: 0 }); }
+};
+
+// ======================= НАСТРОЙКИ =======================
+const bigText = v => `Размер карты: ${v ? 'БОЛЬШАЯ (×2)' : 'ОБЫЧНАЯ (×1)'}`;
+const off = document.createElement('button'); off.id = 'offlineBigMap'; off.className = 'l-btn secondary'; off.textContent = bigText(offBig);
+off.onclick = () => { offBig = !offBig; off.textContent = bigText(offBig); try { localStorage.setItem('saltBigMap', offBig ? '1' : '0'); } catch (e) {} };
+$('playPage')?.append(off);
+if ($('roomBox') && $('roomMode')) {
+  for (const [v, t] of [['1v1', '1×1'], ['2v2', '2×2'], ['casual', '5×5'], ['dm', 'Бой насмерть'], ['gungame', 'Гонка вооружений']]) { const o = $('roomMode').querySelector(`option[value="${v}"]`); if (o) o.textContent = t; else $('roomMode').add(new Option(t, v)); }
+  $('roomBox').insertAdjacentHTML('beforeend', `<div id="roomExtra"><button id="roomBigMap" class="l-btn secondary"></button> <button id="roomVeh" class="l-btn secondary"></button>
+<label> Побед <select id="roomWins"><option>3</option><option>5</option><option selected>8</option></select></label> <label> Деньги <select id="roomMoney"><option>800</option><option>3000</option><option>10000</option></select></label></div>`);
+  let room = { bigMap: true, veh: true, wins: 8, money: 800 };
+  const paint = () => { $('roomBigMap').textContent = bigText(room.bigMap); $('roomVeh').textContent = `Транспорт: ${room.veh ? 'РАЗРЕШЁН' : 'ЗАПРЕЩЁН'}`; $('roomWins').value = room.wins; $('roomMoney').value = room.money; };
+  const push = () => { paint(); send({ type: 'private_settings', ...room }); };
+  $('roomBigMap').onclick = () => { room.bigMap = !room.bigMap; push(); };
+  $('roomVeh').onclick = () => { room.veh = !room.veh; push(); };
+  for (const [id, key] of [['roomWins', 'wins'], ['roomMoney', 'money']]) $(id).onchange = () => { room[key] = +$(id).value; push(); };
+  const baseLobby = on.private_lobby;
+  on.private_lobby = m => { baseLobby(m); $('roomMode').value = m.mode; room = { bigMap: m.bigMap, veh: m.veh, wins: m.wins, money: m.money }; paint(); for (const e of $('roomExtra').querySelectorAll('button,select')) e.disabled = !m.host; };
+  paint();
+}
+const baseFound = on.match_found;
+on.match_found = m => {
+  cfg = { big: m.bigMap !== false, veh: m.veh !== false, money: m.money }; firstRound = true;
+  if (m.mode === 'dm' || m.mode === 'gungame') selectedMode = m.mode; else if (selectedMode === 'dm' || selectedMode === 'gungame') selectedMode = 'bomb';
+  baseFound(m);
+};
 })();
