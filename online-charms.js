@@ -103,15 +103,16 @@ let hung = null;
 const baseView = viewModel;
 viewModel = function () {
   if (hung) { hung.parent?.remove(hung); hung.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); hung = null; }
-  if (!CHARM_ITEMS[i]) return baseView.apply(this, arguments);
-  profile.charm = 0;
-  try { baseView.apply(this, arguments); } finally { profile.charm = id; }
-  vm.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(vm);
-  hung = charmModel(i);
-  if (!box.isEmpty()) hung.position.copy(vm.worldToLocal(box.getCenter(new THREE.Vector3())));
-  hung.position.x -= .06; hung.scale.setScalar(1.4); vm.add(hung);
+  const id = Number(profile.charm) || 0, i = id - OFFSET;
+  baseView.apply(this, arguments);
+  if (CHARM_ITEMS[i] && typeof vm !== 'undefined' && vm) {
+    hung = charmModel(i);
+    hung.position.set(-.04, -.04, -.28);
+    hung.scale.setScalar(1.4);
+    vm.add(hung);
+  }
 };
+
 function drop() {
   let n = Math.random() * 100, i = 1;
   while (i < 6 && (n -= CHARM_ITEMS[i].chance) >= 0) i++;
